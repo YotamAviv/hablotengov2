@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:nerdster_common/labeler.dart';
 import 'package:oneofus_common/jsonish.dart';
@@ -12,6 +11,7 @@ import 'export_keys_button.dart';
 import 'models/contact_statement.dart';
 import 'settings_state.dart';
 import 'sign_in_state.dart';
+import 'techs.dart';
 import 'visibility_picker.dart';
 
 /// Rep-invariant: data comes from the initial load (preloaded by the contacts screen).
@@ -356,41 +356,21 @@ class _EditableEntry {
 
 // ---------------------------------------------------------------------------
 
-Uri? _entryUri(ContactEntry entry) {
-  final v = entry.value.trim();
-  if (v.isEmpty) return null;
-  switch (entry.tech.toLowerCase()) {
-    case 'email': return Uri.parse('mailto:$v');
-    case 'phone': return Uri.parse('tel:$v');
-    case 'signal': return Uri.parse('https://signal.me/#p/$v');
-    case 'whatsapp': return Uri.parse('https://wa.me/${v.replaceAll(RegExp(r'\D'), '')}');
-    case 'instagram': return Uri.parse('https://instagram.com/${v.replaceAll('@', '')}');
-    case 'tiktok': return Uri.parse('https://tiktok.com/@${v.replaceAll('@', '')}');
-    case 'address':
-      final encoded = Uri.encodeComponent(v);
-      if (kIsWeb) return Uri.parse('https://maps.google.com/maps?q=$encoded');
-      if (defaultTargetPlatform == TargetPlatform.iOS) return Uri.parse('https://maps.apple.com/?q=$encoded');
-      return Uri.parse('geo:0,0?q=$encoded');
-    default: if (v.startsWith('http')) return Uri.tryParse(v);
-  }
-  return null;
-}
-
 class ContactEntryViewRow extends StatelessWidget {
   final ContactEntry entry;
   const ContactEntryViewRow({super.key, required this.entry});
 
   @override
   Widget build(BuildContext context) {
-    final uri = _entryUri(entry);
+    final uri = entryUri(entry.tech, entry.value);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
           SizedBox(
-            width: 72,
+            width: 96,
             child: Text(
-              entry.tech,
+              techLabel(entry.tech),
               style: const TextStyle(fontSize: 13, color: Colors.grey, fontWeight: FontWeight.w500),
             ),
           ),
@@ -424,51 +404,77 @@ class _TechPickerDialog extends StatefulWidget {
 class _TechPickerDialogState extends State<_TechPickerDialog> {
   final _ctrl = TextEditingController();
 
-  static const _common = ['email', 'phone', 'address', 'signal', 'whatsapp', 'instagram', 'tiktok', 'fax', 'home wifi'];
-
   @override
   void dispose() { _ctrl.dispose(); super.dispose(); }
 
+  void _submitTyped() {
+    final v = _ctrl.text.trim();
+    if (v.isEmpty) return;
+    // Typing "LinkedIn" must store 'linkedin', or it won't link.
+    final known = techGroups.expand((g) => g.techs).where(
+        (t) => t.key == v.toLowerCase() || t.label.toLowerCase() == v.toLowerCase());
+    Navigator.pop(context, known.isEmpty ? v : known.first.key);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final q = _ctrl.text.trim().toLowerCase();
+    final groups = [
+      for (final g in techGroups)
+        (g.title, g.techs.where((t) => q.isEmpty || t.label.toLowerCase().contains(q) || t.key.contains(q)).toList()),
+    ].where((g) => g.$2.isNotEmpty).toList();
     return AlertDialog(
       title: const Text('Add entry'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: _common
-                .map((t) => ActionChip(
-                      label: Text(t),
-                      onPressed: () => Navigator.pop(context, t),
-                    ))
-                .toList(),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _ctrl,
-            decoration: const InputDecoration(
-              labelText: 'Or type a custom type',
-              isDense: true,
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _ctrl,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Search, or type a custom type',
+                prefixIcon: Icon(Icons.search, size: 18),
+                isDense: true,
+              ),
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _submitTyped(),
             ),
-            onSubmitted: (v) {
-              if (v.trim().isNotEmpty) Navigator.pop(context, v.trim());
-            },
-          ),
-        ],
+            const SizedBox(height: 8),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final (title, techs) in groups) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10, bottom: 4),
+                        child: Text(title, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Colors.grey.shade700)),
+                      ),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: techs
+                            .map((t) => ActionChip(
+                                  label: Text(t.label),
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => Navigator.pop(context, t.key),
+                                ))
+                            .toList(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        ElevatedButton(
-          onPressed: () {
-            final v = _ctrl.text.trim();
-            if (v.isNotEmpty) Navigator.pop(context, v);
-          },
-          child: const Text('Add'),
-        ),
+        ElevatedButton(onPressed: _submitTyped, child: const Text('Add')),
       ],
     );
   }
@@ -531,7 +537,7 @@ class _EditEntryRowState extends State<_EditEntryRow> {
               child: SizedBox(
                 width: 68,
                 child: Text(
-                  widget.entry.tech,
+                  techLabel(widget.entry.tech),
                   style: const TextStyle(
                       fontSize: 13, color: Colors.grey, fontWeight: FontWeight.w500),
                 ),
@@ -551,9 +557,11 @@ class _EditEntryRowState extends State<_EditEntryRow> {
               label: '${widget.entry.tech} value',
               child: TextField(
                 controller: _valueCtrl,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   isDense: true,
-                  contentPadding: EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                  hintText: techFor(widget.entry.tech)?.hint,
+                  hintStyle: TextStyle(fontSize: 13, color: Colors.grey.shade400),
                 ),
                 style: const TextStyle(fontSize: 13),
                 onChanged: (_) => _notify(),
