@@ -15,50 +15,6 @@
       min-height: 100vh;
     }
 
-    nav {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 1rem 2rem;
-      background: #fff;
-      border-bottom: 1px solid #e0e0e0;
-    }
-    .nav-brand {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      text-decoration: none;
-      color: inherit;
-    }
-    .nav-brand img {
-      height: 40px;
-      width: 40px;
-      object-fit: contain;
-    }
-    .nav-brand span {
-      font-size: 1.3rem;
-      font-weight: 600;
-    }
-    .nav-links {
-      display: flex;
-      gap: 1.25rem;
-      align-items: center;
-    }
-    .nav-links a {
-      text-decoration: none;
-      color: #555;
-      font-size: 0.95rem;
-    }
-    .nav-links a.primary {
-      background: #1a73e8;
-      color: #fff;
-      padding: 0.45rem 1rem;
-      border-radius: 6px;
-      font-weight: 500;
-    }
-    .nav-links a.primary:hover { background: #1558b0; }
-    .nav-links a:not(.primary):hover { color: #111; }
-
     main {
       flex: 1;
       padding: 3rem 2rem;
@@ -72,13 +28,45 @@
       margin-bottom: 2rem;
     }
     .hero h1 {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
       font-size: 2.2rem;
-      margin-bottom: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+    .hero h1 img {
+      height: 56px;
+      width: 56px;
+      object-fit: contain;
     }
     .hero p {
       font-size: 1.1rem;
       color: #555;
       line-height: 1.6;
+      margin-bottom: 0.6rem;
+    }
+
+    .launch {
+      display: inline-block;
+      margin: 0.5rem 0 1.5rem;
+      padding: 0.9rem 2rem;
+      background: #1a73e8;
+      color: #fff;
+      font-size: 1.15rem;
+      font-weight: 600;
+      text-decoration: none;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    }
+    .launch:hover { background: #1558b0; }
+
+    @media (max-width: 600px) {
+      main { padding: 1.5rem 1rem; }
+      .hero h1 { font-size: 1.9rem; }
+      .hero h1 img { height: 44px; width: 44px; }
+      .hero p { font-size: 1rem; }
+      .launch { display: block; }
     }
 
     .embed-area {
@@ -180,19 +168,10 @@
   </style>
 </head>
 <body>
-  <nav>
-    <a class="nav-brand" href="/">
-      <img src="/hablo.png" alt="HabloTengo logo" />
-      <span>HabloTengo</span>
-    </a>
-    <div class="nav-links">
-      <a href="/app" class="primary">Open App</a>
-    </div>
-  </nav>
-
   <main>
     <div class="hero">
-      <h1>HabloTengo</h1>
+      <h1><img src="/hablo.png" alt="" />HabloTengo</h1>
+      <a href="/app" class="launch">Launch HabloTengo Web App</a>
       <p>Phone, address, email, X, Facebook, LinkedIn, Reddit, Goodreads, ...</p>
       <p>Trusted, secure, nothing exported without verified authorization (but not a silo).
         Leverages our decentralized identity network, see <a href="https://one-of-us.net">one-of-us.net</a>.</p>
