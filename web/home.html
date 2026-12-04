@@ -1,264 +1,325 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>HabloTengo</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: sans-serif;
-      background: #f5f5f5;
-      color: #222;
-      display: flex;
-      flex-direction: column;
-      min-height: 100vh;
-    }
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>HabloTengo</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: sans-serif;
+        background: #f5f5f5;
+        color: #222;
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+      }
 
-    main {
-      flex: 1;
-      padding: 3rem 2rem;
-      max-width: 680px;
-      margin: 0 auto;
-      width: 100%;
-    }
+      main {
+        flex: 1;
+        padding: 3rem 2rem;
+        max-width: 680px;
+        margin: 0 auto;
+        width: 100%;
+      }
 
-    .hero {
-      text-align: center;
-      margin-bottom: 2rem;
-    }
-    .hero h1 {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.75rem;
-      font-size: 2.2rem;
-      margin-bottom: 1.25rem;
-    }
-    .hero h1 img {
-      height: 56px;
-      width: 56px;
-      object-fit: contain;
-    }
-    .hero p {
-      font-size: 1.1rem;
-      color: #555;
-      line-height: 1.6;
-      margin-bottom: 0.6rem;
-    }
+      .hero {
+        text-align: center;
+        margin-bottom: 2rem;
+      }
+      .hero h1 {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        font-size: 2.2rem;
+        margin-bottom: 1.25rem;
+      }
+      .hero h1 img {
+        height: 56px;
+        width: 56px;
+        object-fit: contain;
+      }
+      .hero p {
+        font-size: 1.1rem;
+        color: #555;
+        line-height: 1.6;
+        margin-bottom: 0.6rem;
+      }
 
-    .launch {
-      display: inline-block;
-      margin: 0.5rem 0 1.5rem;
-      padding: 0.9rem 2rem;
-      background: #1a73e8;
-      color: #fff;
-      font-size: 1.15rem;
-      font-weight: 600;
-      text-decoration: none;
-      border-radius: 10px;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-    }
-    .launch:hover { background: #1558b0; }
+      .launch {
+        display: inline-block;
+        margin: 0.5rem 0 1.5rem;
+        padding: 0.9rem 2rem;
+        background: #1a73e8;
+        color: #fff;
+        font-size: 1.15rem;
+        font-weight: 600;
+        text-decoration: none;
+        border-radius: 10px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+      }
+      .launch:hover {
+        background: #1558b0;
+      }
 
-    @media (max-width: 600px) {
-      main { padding: 1.5rem 1rem; }
-      .hero h1 { font-size: 1.9rem; }
-      .hero h1 img { height: 44px; width: 44px; }
-      .hero p { font-size: 1rem; }
-      .launch { display: block; }
-    }
+      @media (max-width: 600px) {
+        main {
+          padding: 1.5rem 1rem;
+        }
+        .hero h1 {
+          font-size: 1.9rem;
+        }
+        .hero h1 img {
+          height: 44px;
+          width: 44px;
+        }
+        .hero p {
+          font-size: 1rem;
+        }
+        .launch {
+          display: block;
+        }
+      }
 
-    .embed-area {
-      width: 100%;
-      border: 1px solid #ddd;
-      border-radius: 8px;
-      overflow: hidden;
-      background: #fff;
-    }
-    .embed-area iframe {
-      width: 100%;
-      height: 600px;
-      border: none;
-      display: block;
-    }
+      .embed-area {
+        width: 100%;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #fff;
+      }
+      .embed-area iframe {
+        width: 100%;
+        height: 600px;
+        border: none;
+        display: block;
+      }
 
-    .demo-note {
-      margin-top: 0.75rem;
-      font-size: 0.9rem;
-      color: #666;
-      line-height: 1.5;
-      text-align: center;
-    }
+      .demo-note {
+        margin-top: 0.75rem;
+        font-size: 0.9rem;
+        color: #666;
+        line-height: 1.5;
+        text-align: center;
+      }
 
-    .tabs {
-      margin-top: 2rem;
-      border: 1px solid #ddd;
-      border-radius: 8px;
-      overflow: hidden;
-      background: #fff;
-    }
-    .tab-bar {
-      display: flex;
-      border-bottom: 1px solid #ddd;
-    }
-    .tab-bar button {
-      flex: 1;
-      padding: 0.6rem 1rem;
-      background: none;
-      border: none;
-      cursor: pointer;
-      font-size: 0.9rem;
-      color: #555;
-      border-bottom: 2px solid transparent;
-      margin-bottom: -1px;
-    }
-    .tab-bar button.active {
-      color: #1a73e8;
-      border-bottom-color: #1a73e8;
-      font-weight: 500;
-    }
-    .tab-bar button:hover:not(.active) { background: #f5f5f5; }
-    .tab-panel {
-      display: none;
-      padding: 1.25rem 1.5rem;
-      font-size: 0.95rem;
-      line-height: 1.7;
-      color: #444;
-    }
-    .tab-panel.active { display: block; }
+      .tabs {
+        margin-top: 2rem;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #fff;
+      }
+      .tab-bar {
+        display: flex;
+        border-bottom: 1px solid #ddd;
+      }
+      .tab-bar button {
+        flex: 1;
+        padding: 0.6rem 1rem;
+        background: none;
+        border: none;
+        cursor: pointer;
+        font-size: 0.9rem;
+        color: #555;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px;
+      }
+      .tab-bar button.active {
+        color: #1a73e8;
+        border-bottom-color: #1a73e8;
+        font-weight: 500;
+      }
+      .tab-bar button:hover:not(.active) {
+        background: #f5f5f5;
+      }
+      .tab-panel {
+        display: none;
+        padding: 1.25rem 1.5rem;
+        font-size: 0.95rem;
+        line-height: 1.7;
+        color: #444;
+      }
+      .tab-panel.active {
+        display: block;
+      }
 
-    footer {
-      text-align: center;
-      padding: 1.25rem 2rem;
-      font-size: 0.85rem;
-      color: #888;
-      border-top: 1px solid #e0e0e0;
-      background: #fff;
-      display: flex;
-      justify-content: center;
-      gap: 1.5rem;
-    }
-    footer a {
-      color: #888;
-      text-decoration: none;
-    }
-    footer a:hover { color: #333; }
+      footer {
+        text-align: center;
+        padding: 1.25rem 2rem;
+        font-size: 0.85rem;
+        color: #888;
+        border-top: 1px solid #e0e0e0;
+        background: #fff;
+        display: flex;
+        justify-content: center;
+        gap: 1.5rem;
+      }
+      footer a {
+        color: #888;
+        text-decoration: none;
+      }
+      footer a:hover {
+        color: #333;
+      }
 
-    details { margin-top: 1.5rem; }
-    details summary {
-      cursor: pointer;
-      font-size: 0.95rem;
-      color: #555;
-    }
-    details > div {
-      margin-top: 0.75rem;
-      font-size: 0.95rem;
-      line-height: 1.7;
-      color: #444;
-    }
-    details ul { margin: 0.5rem 0 0 1.25rem; }
-    details blockquote {
-      margin: 0.5rem 0 0 0.5rem;
-      padding: 0.5rem 1rem;
-      border-left: 3px solid #ccc;
-      color: #666;
-      font-style: italic;
-    }
-  </style>
-</head>
-<body>
-  <main>
-    <div class="hero">
-      <h1><img src="/hablo.png" alt="" />HabloTengo</h1>
-      <a href="/app" class="launch">Launch HabloTengo Web App</a>
-      <p>Phone, address, email, X, Facebook, LinkedIn, Reddit, Goodreads, ...</p>
-      <p>Trusted, secure, nothing exported without verified authorization (but not a silo).
-        Leverages our decentralized identity network, see <a href="https://one-of-us.net">one-of-us.net</a>.</p>
-      <p>Instead of keeping track of your contacts' latest info, just keep your own updated and let them update theirs.</p>
-    </div>
-
-    <div class="embed-area">
-      <iframe src="/app?demo=true" title="HabloTengo demo"></iframe>
-    </div>
-    <p class="demo-note">
-      The demo above is pre-loaded with Simpsons dummy data. Sign in, sign out, sign in as someone else, change settings, ...
-    </p>
-    <div class="tabs">
-      <div class="tab-bar">
-        <button class="active" onclick="switchTab(0)">HabloTengo</button>
-        <button onclick="switchTab(1)">English</button>
-        <button onclick="switchTab(2)">Español</button>
+      details {
+        margin-top: 1.5rem;
+      }
+      details summary {
+        cursor: pointer;
+        font-size: 0.95rem;
+        color: #555;
+      }
+      details > div {
+        margin-top: 0.75rem;
+        font-size: 0.95rem;
+        line-height: 1.7;
+        color: #444;
+      }
+      details ul {
+        margin: 0.5rem 0 0 1.25rem;
+      }
+      details blockquote {
+        margin: 0.5rem 0 0 0.5rem;
+        padding: 0.5rem 1rem;
+        border-left: 3px solid #ccc;
+        color: #666;
+        font-style: italic;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="hero">
+        <h1><img src="/hablo.png" alt="" />HabloTengo</h1>
+        <a href="/app" class="launch">Launch HabloTengo Web App</a>
+        <p>
+          Phone, address, email, X, Facebook, LinkedIn, Reddit, Goodreads, ...
+        </p>
+        <p>
+          Trusted, secure, nothing exported without verified authorization (but
+          not a silo). Leverages our decentralized identity network, see
+          <a href="https://one-of-us.net">one-of-us.net</a>.
+        </p>
+        <p>
+          Instead of keeping track of your contacts' latest info, just keep your
+          own updated and let them update theirs. Respond to or inquire about a
+          public post privately; keep it friendly.
+        </p>
       </div>
-      <div class="tab-panel active">
-        HabloTengo es tu card en un solo lugar: teléfono, email, y tus profiles en X, Facebook, LinkedIn,
-        Reddit, Goodreads — wherever you are. Los big players nunca van a join nuestra decentralized
-        identity network, so HabloTengo es el bridge: encuentra a alguien en otra parte, y con su identity
-        key llegas a su card y a todo lo demás. Solo tu trusted network puede ver tu card.
-      </div>
-      <div class="tab-panel">
-        HabloTengo is your card in one place: phone, email, and your profiles on X, Facebook, LinkedIn,
-        Reddit, Goodreads — wherever you are. The big platforms will never join our decentralized identity
-        network, so HabloTengo is the bridge: find someone elsewhere, and their identity key takes you
-        to their card and everything else. Only your trusted network can see your card.
-      </div>
-      <div class="tab-panel">
-        HabloTengo es tu tarjeta en un solo lugar: teléfono, correo y tus perfiles en X, Facebook, LinkedIn,
-        Reddit, Goodreads — dondequiera que estés. Las grandes plataformas nunca se unirán a nuestra red de
-        identidad descentralizada, así que HabloTengo es el puente: encuentra a alguien en otro lugar y su
-        clave de identidad te lleva a su tarjeta y a todo lo demás. Solo tu red de confianza puede ver tu tarjeta.
-      </div>
-    </div>
 
-    <details>
-      <summary>AI: The terrifying reality</summary>
-      <div>
-        Another difference between Hablo and Nerdster is that
-        <ul>
-          <li>I (not a robot) wrote the original Nerdster (and ONE-OF-US.NET) by typing code.</li>
-          <li>Nerdster V2 development leveraged AI.</li>
-          <li>Hablo is 100% Clacker; I typed no code.</li>
-          <li>The above description was created by my telling it (nicely):
-            <blockquote>
-              In your own words and in 3 sentences or less describe HabloTengo with a minor effort on contrasting it to the Nerdster.
-              Now translate that into Spanish and Spanglish.
-              Put the results in a tabbed view under the demo with the Spanglish titled HabloTengo.
-            </blockquote>
-          </li>
-        </ul>
-        Recognize: a robot wrote the code that will help us discern one-of-them from ONE-OF-US.
-        <br />
-        Rent your own clacker; build services that leverage and grow our decentralized identity net.
+      <div class="embed-area">
+        <iframe src="/app?demo=true" title="HabloTengo demo"></iframe>
       </div>
-    </details>
-
-    <details>
-      <summary>Not a silo</summary>
-      <div>
-        <ul>
-          <li>Your/our decentralized identity network (federated keys, etc..)</li>
-          <li>Your data signed by your keys</li>
-          <li>Exporting data you have access to requires your authorization: a signature that only your key can create.</li>
-        </ul>
-        Your data is locked to your key, not to us. Hablo software, no tengo silo.
+      <p class="demo-note">
+        The demo above is pre-loaded with Simpsons dummy data. Sign in, sign
+        out, sign in as someone else, change settings, ...
+      </p>
+      <div class="tabs">
+        <div class="tab-bar">
+          <button class="active" onclick="switchTab(0)">HabloTengo</button>
+          <button onclick="switchTab(1)">English</button>
+          <button onclick="switchTab(2)">Español</button>
+        </div>
+        <div class="tab-panel active">
+          HabloTengo es tu card en un solo lugar: teléfono, email, y tus
+          profiles en X, Facebook, LinkedIn, Reddit, Goodreads — wherever you
+          are. Los big players nunca van a join nuestra decentralized identity
+          network, so HabloTengo es el bridge: encuentra a alguien en otra
+          parte, y con su identity key llegas a su card y a todo lo demás. Solo
+          tu trusted network puede ver tu card.
+        </div>
+        <div class="tab-panel">
+          HabloTengo is your card in one place: phone, email, and your profiles
+          on X, Facebook, LinkedIn, Reddit, Goodreads — wherever you are. The
+          big platforms will never join our decentralized identity network, so
+          HabloTengo is the bridge: find someone elsewhere, and their identity
+          key takes you to their card and everything else. Only your trusted
+          network can see your card.
+        </div>
+        <div class="tab-panel">
+          HabloTengo es tu tarjeta en un solo lugar: teléfono, correo y tus
+          perfiles en X, Facebook, LinkedIn, Reddit, Goodreads — dondequiera que
+          estés. Las grandes plataformas nunca se unirán a nuestra red de
+          identidad descentralizada, así que HabloTengo es el puente: encuentra
+          a alguien en otro lugar y su clave de identidad te lleva a su tarjeta
+          y a todo lo demás. Solo tu red de confianza puede ver tu tarjeta.
+        </div>
       </div>
-    </details>
 
-  </main>
+      <details>
+        <summary>AI: The terrifying reality</summary>
+        <div>
+          Another difference between Hablo and Nerdster is that
+          <ul>
+            <li>
+              I (not a robot) wrote the original Nerdster (and ONE-OF-US.NET) by
+              typing code.
+            </li>
+            <li>Nerdster V2 development leveraged AI.</li>
+            <li>Hablo is 100% Clacker; I typed no code.</li>
+            <li>
+              The above description was created by my telling it (nicely):
+              <blockquote>
+                In your own words and in 3 sentences or less describe HabloTengo
+                with a minor effort on contrasting it to the Nerdster. Now
+                translate that into Spanish and Spanglish. Put the results in a
+                tabbed view under the demo with the Spanglish titled HabloTengo.
+              </blockquote>
+            </li>
+          </ul>
+          Recognize: a robot wrote the code that will help us discern
+          one-of-them from ONE-OF-US.
+          <br />
+          Rent your own clacker; build services that leverage and grow our
+          decentralized identity net.
+        </div>
+      </details>
 
-  <script>
-    function switchTab(i) {
-      document.querySelectorAll('.tab-bar button').forEach((b, j) =>
-        b.classList.toggle('active', i === j));
-      document.querySelectorAll('.tab-panel').forEach((p, j) =>
-        p.classList.toggle('active', i === j));
-    }
-  </script>
+      <details>
+        <summary>Not a silo</summary>
+        <div>
+          <ul>
+            <li>
+              Your/our decentralized identity network (federated keys, etc..)
+            </li>
+            <li>Your data signed by your keys</li>
+            <li>
+              Exporting data you have access to requires your authorization: a
+              signature that only your key can create.
+            </li>
+          </ul>
+          Your data is locked to your key, not to us. Hablo software, no tengo
+          silo.
+        </div>
+      </details>
+    </main>
 
-  <footer>
-    <a href="https://github.com/YotamAviv/hablotengov2" target="_blank">Open Source</a>
-    <a href="/security.html" style="color: #c00; font-weight: bold;">Decentralized privacey and security</a>
-    <a href="mailto:contact@hablotengo.com">Contact</a>
-  </footer>
-</body>
+    <script>
+      function switchTab(i) {
+        document
+          .querySelectorAll(".tab-bar button")
+          .forEach((b, j) => b.classList.toggle("active", i === j));
+        document
+          .querySelectorAll(".tab-panel")
+          .forEach((p, j) => p.classList.toggle("active", i === j));
+      }
+    </script>
+
+    <footer>
+      <a href="https://github.com/YotamAviv/hablotengov2" target="_blank"
+        >Open Source</a
+      >
+      <a href="/security.html" style="color: #c00; font-weight: bold"
+        >Decentralized privacey and security</a
+      >
+      <a href="mailto:contact@hablotengo.com">Contact</a>
+    </footer>
+  </body>
 </html>
