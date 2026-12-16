@@ -1,14 +1,26 @@
+const admin = require('firebase-admin');
 const { authenticate } = require('./auth_util');
-const { TrustPipeline } = require('./trust_pipeline');
-const { oneofusSource, federatedSourceFor } = require('./oneofus_source');
+const { CardAccess, filter, cardContents } = require('./card_access');
+const { parseIrevoke } = require('./jsonish_util');
+const { fetchStatements } = require('./statement_fetcher');
+
+/** The one stream key in this spec, or null. */
+function _streamKey(specParam) {
+  // Must read `spec` as export.js does, or this would check one stream and that return another.
+  const specString = decodeURIComponent(specParam);
+  let specs = /^\s*[\[{"]/.test(specString) ? JSON.parse(specString) : specString;
+  if (!Array.isArray(specs)) specs = [specs];
+  const keys = specs.flatMap(spec => Object.keys(parseIrevoke(spec)));
+  return keys.length === 1 && /^[0-9a-f]{40}_[0-9a-f]{40}$/.test(keys[0]) ? keys[0] : null;
+}
 
 /**
- * Auth hook for Hablo's export endpoint.
+ * Auth hook for Hablo's export endpoint, which returns a stream's whole history.
  *
- * Authenticates the viewer and checks that they are reachable in the target
- * identity's ONE-OF-US trust graph. The spec encodes the target:
- *   spec = "${delegateToken}_${identityToken}"   (plain string or JSON array)
+ *   spec = one stream, "${delegateToken}_${identityToken}"
  *   auth = JSON.stringify({identity, sessionTime, sessionSignature})
+ *
+ * It must be the viewer's own, or one where they may see every field of every statement.
  */
 async function habloExportAuthHook(req, res) {
   const { auth: authParam, spec: specParam } = req.query;
@@ -23,37 +35,34 @@ async function habloExportAuthHook(req, res) {
 
   const authResult = authenticate(authPacket, 'read', res);
   if (!authResult) return null;
-  const viewerToken = authResult.identityToken;
+  const { identityToken: viewerToken, home } = authResult;
 
   if (!specParam) { res.status(400).send('Missing spec'); return null; }
-
-  // Extract the target identity token from the stream key.
-  // Spec may arrive as a plain string or a JSON array (from ChannelFactory).
   let streamKey;
   try {
-    const specString = decodeURIComponent(specParam);
-    const parsed = /^\s*\[/.test(specString) ? JSON.parse(specString) : specString;
-    const first = Array.isArray(parsed) ? parsed[0] : parsed;
-    streamKey = typeof first === 'object' ? Object.keys(first)[0] : first;
+    streamKey = _streamKey(specParam);
   } catch {
-    res.status(400).send('Invalid spec'); return null;
+    streamKey = null;
   }
+  if (!streamKey) { res.status(400).send('Invalid spec: expected one delegateToken_identityToken'); return null; }
+  const [delegateToken, owner] = streamKey.split('_');
 
-  const sep = streamKey.lastIndexOf('_');
-  if (sep === -1) { res.status(400).send('Invalid spec: expected delegateToken_identityToken'); return null; }
-  const targetIdentityToken = streamKey.substring(sep + 1);
-
-  if (viewerToken !== targetIdentityToken) {
+  if (viewerToken !== owner) {
     try {
-      const fedRegistry = new Map();
-      const oouCache = new Map();
-      const viewerPipeline = new TrustPipeline(oneofusSource, { sourceFor: federatedSourceFor });
-      await viewerPipeline.build(viewerToken, { fedRegistry, oouCache });
-      const targetPipeline = new TrustPipeline(oneofusSource, { sourceFor: federatedSourceFor });
-      const graph = await targetPipeline.build(targetIdentityToken, { fedRegistry, oouCache });
-      if (!graph.distances.has(viewerToken)) { res.status(403).send('Not trusted'); return null; }
+      const db = admin.firestore();
+      const cards = new CardAccess(viewerToken, home, db);
+      const access = await cards.access(owner);
+      if (!access) { res.status(403).send('Not trusted'); return null; }
+      const delegates = await cards.delegatesOf(owner);
+      if (!delegates.has(delegateToken) || delegates.get(delegateToken) !== null) {
+        res.status(403).send('Not a current delegate key of this identity'); return null;
+      }
+      const statements = await fetchStatements({ [streamKey]: null }, {}, [], db);
+      if (statements.some(s => filter(cardContents(s), access).someHidden)) {
+        res.status(403).send('Some fields are hidden from you'); return null;
+      }
     } catch (e) {
-      console.error('[read_auth] trust check error:', e.message);
+      console.error('[read_auth] access check error:', e.message);
       res.status(500).send(e.message); return null;
     }
   }

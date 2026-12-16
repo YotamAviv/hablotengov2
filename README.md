@@ -9,7 +9,7 @@ HabloTengo lets you share your contact details only with people you trust — an
 1. **Sign in** with your ONE-OF-US.NET identity key
 2. **Publish your contact card** — name, email, phone, messaging handles — with a visibility level (permissive / standard / strict)
 3. **Browse your trust network** — see contact cards from people who trust you (or are trusted by people you trust), filtered by how closely they're connected to you
-4. **Reverse trust** — your card is only shown to someone if they're reachable from you within their stated visibility radius
+4. **Reverse trust** — your card is only shown to someone who is in *your* trust network, and each field only to those who meet the level you set for it
 
 Contact cards are signed cryptographic statements stored in Firestore. No central authority decides who sees what — the trust graph does.
 
@@ -18,9 +18,9 @@ Contact cards are signed cryptographic statements stored in Firestore. No centra
 - **Flutter web** app (also runs on mobile)
 - **Firebase** (Firestore + Hosting)
 - **ONE-OF-US.NET** identity layer — delegate keys, trust statements, BFS graph traversal
-- Two independent statement streams: `hablotengo_contact` (what to show) and `hablotengo_privacy` (who can see it)
+- Each card is one signed statement, holding both what to show and who can see it
 
-See [design.md](design.md) for the full design and [DEVELOPMENT.md](DEVELOPMENT.md) for local dev setup.
+See [doc/access.md](doc/access.md) for who sees which card and why and [DEVELOPMENT.md](DEVELOPMENT.md) for local dev setup.
 
 ## Development
 

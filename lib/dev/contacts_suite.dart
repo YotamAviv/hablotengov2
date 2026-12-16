@@ -14,7 +14,7 @@ Future<void> runContactsVerification() async {
   TrustStatement.init();
 
   final lisaKey = (kSimpsonsPublicKeys['lisa']! as Map).cast<String, dynamic>();
-  signInState.restoreKeys(lisaKey);
+  signInState.restoreKeys(FedKey(lisaKey));
   final identityToken = signInState.identityToken!;
   debugPrint('contacts_suite: signing in as Lisa ($identityToken)');
 

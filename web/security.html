@@ -118,23 +118,23 @@
     <p>Act quickly.</p>
     <p><strong>Steps to recover:</strong></p>
     <ol>
-      <li><strong>Rotate your identity key</strong> using the ONE-OF-US.NET phone app.</li>
-      <li>Tell at least a few folks in your network vouch for your new identity.</li>
-      <li><strong>Claim and revoke your HabloTengo delegate key</strong> using your new identity. Set the revocation time
-      to when you believe the compromise occurred (or since always if you're not sure, or if it's too complicated). Any contact data written after that point
-      by the attacker will be ignored.</li>
+      <li><strong>Replace your identity key</strong> using the ONE-OF-US.NET phone app.</li>
+      <li><strong>Ask everyone who vouched for your old key</strong> to clear it and vouch for your new one.
+      Both matter: until they clear the old key, the attacker may still be able to see their cards.</li>
+      <li><strong>Sign in to HabloTengo with your new key and save your card.</strong> HabloTengo may offer you a copy
+      of your old one to start from.</li>
     </ol>
 
     <h2>What this fixes</h2>
-    <p>Once your new key is accepted by your network:</p>
+    <p>Once the people who vouched for your old key have done this:</p>
     <ul>
-      <li>Contact data written by the attacker after the revocation time is discarded.</li>
-      <li>Your legitimate contact data (written before the compromise) is preserved.</li>
-      <li>Your network sees your real contact information again.</li>
+      <li>The attacker can no longer see anyone else's card using your old key.</li>
+      <li>Your friends see the card you saved with your new key. Nothing the attacker writes changes it.</li>
+      <li>You can see your friends' cards again.</li>
     </ul>
 
     <h2>What cannot be undone</h2>
-    <p>If the attacker read your data or your contacts' data before you revoked the key, that
+    <p>If the attacker read your data or your contacts' data before your network stopped trusting the old key, that
     exposure already happened. There is no way to un-read information.</p>
 
     <h2>The broader model</h2>

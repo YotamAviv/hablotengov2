@@ -1,6 +1,6 @@
 # Hablo: Who Sees Which Card
 
-Not all built yet. What's left is in [access_effort.md](access_effort.md).
+Built, but not deployed yet. What's left is in [access_effort.md](access_effort.md).
 
 `homer` is Homer's old identity key, `homer2` his new one.
 
@@ -24,7 +24,7 @@ Not all built yet. What's left is in [access_effort.md](access_effort.md).
 - We expect people to maintain their network: clear a replaced key and vouch for the new one, and block bad
   actors. The Nerdster's conflict notifications help them see when that's needed, though not in every case.
 - Once people have repaired the network (everyone who vouched for the compromised key has cleared it), that key
-  can't see data it isn't supposed to.
+  can't see data it isn't supposed to. The known exceptions are under S1 in [security_holes.md](security_holes.md).
 
 ## Rules
 
@@ -53,16 +53,19 @@ is the card.
 
 ```json
 {
-  "statement": "com.hablotengo",
+  "statement": "com.hablotengo.contact",
   "time": "<ISO8601>",
   "I": "<delegate public key>",
-  "set": {
-    "name": "Alice",
-    "notes": "Call after 6pm",
-    "defaultStrictness": "standard",
-    "entries": [{ "tech": "phone", "value": "+1-555-0100", "visibility": "strict", "preferred": true }]
+  "set": "contact",
+  "with": {
+    "verifiedIdentity": "<identity token>",
+    "blob": {
+      "name": "Alice",
+      "notes": "Call after 6pm",
+      "defaultStrictness": "standard",
+      "entries": [{ "tech": "phone", "value": "+1-555-0100", "visibility": "strict", "preferred": true }]
+    }
   },
-  "with": { "verifiedIdentity": "<identity token>" },
   "previous": "<token of the previous statement>",
   "signature": "<signed by the delegate key>"
 }
@@ -73,20 +76,27 @@ through the cloud functions. Signing in is described in [auth2.md](auth2.md).
 
 ## Design
 
-New `functions/card_access.js` is the only place that decides access. `getBatchContacts`, `export` and
-`deleteAccount` use it.
+`functions/card_access.js` is the only place that decides access. `getBatchContacts` and `export` use it.
 
 - `cardOf(identity)`: latest statement saved under that identity, honoring `revokeAt`.
-- `access(owner, viewer)`: distance and path count, or null.
+- `access(owner)`: the viewer's distance and path count, or null.
   1. Build the owner's graph. Note the keys replaced by a key trusted at the standard level.
   2. If the viewer is one of them, null.
   3. Build it again without `replace` statements and without anything replaced keys say. Answer from that.
 - `filter(card, access)`: the fields the viewer may see. The name always shows; notes follow the card's default level.
-- `suggestedCard(identity)`: rule 4. For the signed-in identity only.
+- `suggestedCard()`: rule 4. For the signed-in identity only.
 
-Each graph must use only statements fetched for it, not everything in the shared cache.
+Each graph must use only statements fetched for it, not everything fetched for the request.
 
-`export` takes one stream per request: your own, or one you have access to with no hidden fields.
+A vouch can name the server that has someone's statements, so a stranger can name their own. Statements from
+any server but ONE-OF-US.NET must have good signatures. Only statements from the key's home are used, which the key
+itself names in its first statement. See "The fix" in [security_holes.md](security_holes.md).
+
+Signing in says where your own home is: the identity is a bare key, meaning ONE-OF-US.NET, or `{key, url}`. The address isn't
+signed, so it's treated like one in a vouch.
+
+`export` takes one stream per request: your own, or one you have access to
+with no hidden fields in any statement, signed by a delegate key that isn't revoked.
 Delete account deletes only the signed-in key's streams.
 
 A Simpsons identity can read without signing, can't write without signing, and sees only Simpsons cards.
@@ -103,11 +113,13 @@ nobody notices when those break.
   runs in seconds. Each scenario is a test named after its number and situation.
 - **For a known bug**, the test is written first and must fail before the fix.
 - **On the emulators**: T1 from start to finish, with real signatures and a real Firestore, to catch what the fakes
-  hide. Needs a Simpsons homer who has a card and is then replaced.
-- **In the app** (Chrome, against the emulators): the offer of the old card, saving it, and identity conflicts.
-- **JS vs Dart**: the trust code exists in both languages. The same network must give the same graph in each.
-- The fakes drop overridden statements, as ONE-OF-US.NET's server does when asked for `distinct`. So one more
-  test checks that Hablo asks for it.
+  hide: `functions/test/lost_phone.test.js`.
+- **In the app**: the offer of the old card and identity notifications, `test/old_card_offer_test.dart`. Saving a card,
+  in Chrome against the emulators, `lib/dev/contact_write_test.dart`.
+- **JS vs Dart**: the trust code exists in both languages. The same network must give the same graph in each:
+  `test/trust_js_vs_dart_test.dart`, with 100 random networks.
+- The fakes drop overridden statements, as ONE-OF-US.NET's server does when asked for `distinct`, and send home
+  statements only when asked. So one more test checks that Hablo asks for both.
 
 `bin/run_all_tests.sh` runs them all.
 
@@ -143,6 +155,9 @@ Why: otherwise replacing a key protects nobody.
 
 T20 shows a limit, not a goal: until Lisa clears homer, nobody can tell which key is the thief's.
 
+T22 is how the shared trust algorithm works, in the Nerdster too. Ignoring both keys instead would let a thief always
+cut off homer2. The reasoning is in the Nerdster's `doc/trust_algorithm.md`, under "Replace Statements".
+
 ### A false claim reveals nothing
 
 Why: anyone can claim anything, and we can't tell who the liar is.
@@ -156,6 +171,25 @@ Why: anyone can claim anything, and we can't tell who the liar is.
 | T13 | Lisa accepts the liar, then blocks him | Tom loses her card, then regains it |
 | T14 | Someone only claims Tom's delegate key | Tom's card still shows |
 | T15 | Two people replace Tom; one is in his network | Only that one may be offered his card |
+| T25 | A stranger's vouch for Lisa names his own server, which forges her statements, or leaves out her clear, her home statement, or everything | Denied, or refused if forged |
+| T28 | Marge clears the thief; an accomplice in Lisa's network names a server with Marge's old statements | The thief is denied Lisa's card |
+| T32 | Marge blocks the thief; an accomplice names a server that has nothing | Same |
+
+T25 and T28 are each run for someone from before home statements, at ONE-OF-US.NET, and at another server. T32 isn't run
+for another server, as that's a known hole.
+
+### Someone whose home is another server
+
+Why: ONE-OF-US.NET isn't meant to be special.
+
+| # | Situation | Expected |
+|---|---|---|
+| T29 | Marge's home is another server | She and Lisa see each other's cards |
+| T30 | She also has a delegate statement at ONE-OF-US.NET | Ignored |
+| T31 | Her key names two homes | An error that says so |
+| T33 | homer is at ONE-OF-US.NET, homer2 at another server | homer2 is offered homer's card and sees Lisa's; homer denied |
+| T34 | She deletes her account | Her cards are gone; her identity statements aren't touched |
+| T35 | She signs in without saying where her home is, and deletes her account | An error: nothing was deleted |
 
 ### Every way in follows the same rules
 
@@ -166,3 +200,4 @@ Why: `export` is a second way to read cards, and demo identities need no signatu
 | T16 | Viewer at distance 3 with one path, strict field | Hidden in the list; `export` refused |
 | T17 | `export` of your own stream plus another's | Refused |
 | T18 | Lisa (demo) asks for a real person's card | Denied |
+| T27 | Notes, when the viewer doesn't meet the default level | Hidden; the name shows |

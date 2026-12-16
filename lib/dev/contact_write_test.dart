@@ -11,6 +11,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import 'package:oneofus_common/keys.dart';
 import 'package:oneofus_common/channel_factory.dart';
 import 'package:oneofus_common/crypto/crypto25519.dart';
 
@@ -62,7 +63,7 @@ Future<void> _runTest() async {
   final sessionTime = DateTime.now().toUtc().toIso8601String();
   final identityToken0 = getToken(identityPubKeyJson);
   final sessionSignature = await identityKeyPair.sign('hablotengo.com-$identityToken0-$sessionTime');
-  await signInState.restoreKeys(identityPubKeyJson,
+  await signInState.restoreKeys(FedKey(identityPubKeyJson),
       sessionTime: sessionTime,
       sessionSignature: sessionSignature,
       delegateKeyPair: delegateKeyPair);

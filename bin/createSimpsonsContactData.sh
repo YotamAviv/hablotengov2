@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 echo "=== Creating Simpsons Contact Data for Hablotengo ==="
 echo "Requires: hablotengo emulator running (Firestore 8082, Functions 5003)"
 echo "Requires: oneofus emulator running (Functions 5002)"
+echo "Requires: karennet emulator running (Functions 5004)"
 echo "Requires: ../simpsonsPublicKeys.json and ../simpsonsPrivateKeys.json (run nerdster14/bin/createSimpsonsDemoData.sh first)"
 echo ""
 

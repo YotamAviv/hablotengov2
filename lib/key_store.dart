@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:oneofus_common/crypto/crypto.dart';
 import 'package:oneofus_common/crypto/crypto25519.dart';
 import 'package:oneofus_common/jsonish.dart';
+import 'package:oneofus_common/keys.dart';
 
 import 'sign_in_state.dart';
 
@@ -30,7 +31,7 @@ void _enforce() => _enforceAsync();
 Future<void> _enforceAsync() async {
   if (storeKeys.value && signInState.hasIdentity && !signInState.isDemo) {
     try {
-      await _storage.write(key: _kIdentityKey, value: jsonEncode(signInState.identityJson));
+      await _storage.write(key: _kIdentityKey, value: jsonEncode(signInState.fedKey!.toPayload()));
       await _storage.write(key: _kSessionTimeKey, value: signInState.sessionTime ?? '');
       await _storage.write(key: _kSessionSigKey, value: signInState.sessionSignature ?? '');
       await _storage.write(key: _kSessionExpirationKey, value: signInState.sessionExpiration ?? '');
@@ -66,7 +67,7 @@ Future<void> tryRestoreKeys() async {
   try {
     final String? identityStr = await _storage.read(key: _kIdentityKey);
     if (identityStr == null) return;
-    final Json identityJson = jsonDecode(identityStr) as Json;
+    final FedKey fedKey = FedKey.fromPayload(jsonDecode(identityStr) as Json)!;
     final String? sessionTime = await _storage.read(key: _kSessionTimeKey);
     final String? sessionSig = await _storage.read(key: _kSessionSigKey);
     final String? sessionExpiration = await _storage.read(key: _kSessionExpirationKey);
@@ -96,10 +97,10 @@ Future<void> tryRestoreKeys() async {
     }
 
     if (isDemo) {
-      signInState.restoreDemoKeys(identityJson);
+      signInState.restoreDemoKeys(fedKey);
     } else {
       signInState.restoreKeys(
-        identityJson,
+        fedKey,
         sessionTime: sessionTime?.isEmpty == true ? null : sessionTime,
         sessionSignature: sessionSig?.isEmpty == true ? null : sessionSig,
         sessionExpiration: sessionExpiration?.isEmpty == true ? null : sessionExpiration,

@@ -8,7 +8,7 @@ const {
   reduceTrustGraph,
 } = require('../trust_logic');
 
-const { _meetsStrictness, _filterEntries } = require('../get_batch_contacts');
+const { meets, filter } = require('../card_access');
 
 // ---------------------------------------------------------------------------
 // Strictness functions
@@ -52,62 +52,62 @@ describe('strictPathRequirement', () => {
 });
 
 // ---------------------------------------------------------------------------
-// _meetsStrictness
+// meets
 // ---------------------------------------------------------------------------
 
-describe('_meetsStrictness: permissive', () => {
+describe('meets: permissive', () => {
   test('always visible regardless of distance or pathCount', () => {
-    assert.ok(_meetsStrictness('permissive', 1, 0));
-    assert.ok(_meetsStrictness('permissive', 5, 0));
-    assert.ok(_meetsStrictness('permissive', 3, 1));
+    assert.ok(meets('permissive', { distance: 1, pathCount: 1 }));
+    assert.ok(meets('permissive', { distance: 5, pathCount: 1 }));
+    assert.ok(meets('permissive', { distance: 3, pathCount: 1 }));
   });
 });
 
-describe('_meetsStrictness: standard', () => {
+describe('meets: standard', () => {
   test('distance 3, pathCount=1 → visible (default requires 1)', () => {
-    assert.ok(_meetsStrictness('standard', 3, 1));
+    assert.ok(meets('standard', { distance: 3, pathCount: 1 }));
   });
   test('distance 4, pathCount=1 → hidden (default requires 2)', () => {
-    assert.ok(!_meetsStrictness('standard', 4, 1));
+    assert.ok(!meets('standard', { distance: 4, pathCount: 1 }));
   });
   test('distance 4, pathCount=2 → visible', () => {
-    assert.ok(_meetsStrictness('standard', 4, 2));
+    assert.ok(meets('standard', { distance: 4, pathCount: 2 }));
   });
   test('distance 5, pathCount=2 → hidden (default requires 3)', () => {
-    assert.ok(!_meetsStrictness('standard', 5, 2));
+    assert.ok(!meets('standard', { distance: 5, pathCount: 2 }));
   });
   test('distance 5, pathCount=3 → visible', () => {
-    assert.ok(_meetsStrictness('standard', 5, 3));
+    assert.ok(meets('standard', { distance: 5, pathCount: 3 }));
   });
 });
 
-describe('_meetsStrictness: strict', () => {
+describe('meets: strict', () => {
   test('distance 2, pathCount=1 → visible (strict requires 1)', () => {
-    assert.ok(_meetsStrictness('strict', 2, 1));
+    assert.ok(meets('strict', { distance: 2, pathCount: 1 }));
   });
   test('distance 3, pathCount=1 → hidden (strict requires 2)', () => {
-    assert.ok(!_meetsStrictness('strict', 3, 1));
+    assert.ok(!meets('strict', { distance: 3, pathCount: 1 }));
   });
   test('distance 3, pathCount=2 → visible', () => {
-    assert.ok(_meetsStrictness('strict', 3, 2));
+    assert.ok(meets('strict', { distance: 3, pathCount: 2 }));
   });
   test('distance 4, pathCount=2 → hidden (strict requires 3)', () => {
-    assert.ok(!_meetsStrictness('strict', 4, 2));
+    assert.ok(!meets('strict', { distance: 4, pathCount: 2 }));
   });
   test('distance 4, pathCount=3 → visible', () => {
-    assert.ok(_meetsStrictness('strict', 4, 3));
+    assert.ok(meets('strict', { distance: 4, pathCount: 3 }));
   });
 });
 
 // ---------------------------------------------------------------------------
-// _filterEntries
+// filter
 // ---------------------------------------------------------------------------
 
 function makeEntry(tech, visibility = 'default') {
   return { tech, value: `val-${tech}`, visibility };
 }
 
-describe('_filterEntries: owner default=standard, requester at distance 3 with 1 path', () => {
+describe('filter: owner default=standard, requester at distance 3 with 1 path', () => {
   const contact = {
     name: 'Test',
     entries: [
@@ -118,14 +118,15 @@ describe('_filterEntries: owner default=standard, requester at distance 3 with 1
   };
 
   test('permissive and standard entries visible, strict hidden', () => {
-    const { contact: result, someHidden } = _filterEntries(contact, 'standard', 3, 1);
+    const { card: result, someHidden } =
+      filter({ ...contact, defaultStrictness: 'standard' }, { distance: 3, pathCount: 1 });
     const techs = result.entries.map(e => e.tech);
     assert.deepStrictEqual(techs.sort(), ['email', 'phone']);
     assert.ok(someHidden);
   });
 });
 
-describe('_filterEntries: owner default=strict, requester at distance 3 with 1 path', () => {
+describe('filter: owner default=strict, requester at distance 3 with 1 path', () => {
   const contact = {
     name: 'Test',
     entries: [
@@ -136,14 +137,15 @@ describe('_filterEntries: owner default=strict, requester at distance 3 with 1 p
   };
 
   test('only permissive and standard-override entries visible', () => {
-    const { contact: result, someHidden } = _filterEntries(contact, 'strict', 3, 1);
+    const { card: result, someHidden } =
+      filter({ ...contact, defaultStrictness: 'strict' }, { distance: 3, pathCount: 1 });
     const techs = result.entries.map(e => e.tech);
     assert.deepStrictEqual(techs.sort(), ['phone', 'signal']);
     assert.ok(someHidden);
   });
 });
 
-describe('_filterEntries: owner default=permissive, requester at distance 4 with 1 path', () => {
+describe('filter: owner default=permissive, requester at distance 4 with 1 path', () => {
   const contact = {
     name: 'Test',
     entries: [
@@ -154,17 +156,19 @@ describe('_filterEntries: owner default=permissive, requester at distance 4 with
   };
 
   test('only default (permissive) entry visible at distance 4 with 1 path', () => {
-    const { contact: result, someHidden } = _filterEntries(contact, 'permissive', 4, 1);
+    const { card: result, someHidden } =
+      filter({ ...contact, defaultStrictness: 'permissive' }, { distance: 4, pathCount: 1 });
     const techs = result.entries.map(e => e.tech);
     assert.deepStrictEqual(techs, ['email']);
     assert.ok(someHidden);
   });
 });
 
-describe('_filterEntries: non-entry fields preserved', () => {
+describe('filter: non-entry fields preserved', () => {
   test('name and notes pass through unchanged', () => {
     const contact = { name: 'Alice', notes: 'hi', entries: [makeEntry('email', 'permissive')] };
-    const { contact: result, someHidden } = _filterEntries(contact, 'standard', 1, 1);
+    const { card: result, someHidden } =
+      filter({ ...contact, defaultStrictness: 'standard' }, { distance: 1, pathCount: 1 });
     assert.strictEqual(result.name, 'Alice');
     assert.strictEqual(result.notes, 'hi');
     assert.ok(!someHidden);
@@ -214,10 +218,10 @@ describe('BFS path counting at distance 3', () => {
   });
 
   test('strict entry at distance 3 with 2 paths → visible', () => {
-    assert.ok(_meetsStrictness('strict', 3, 2));
+    assert.ok(meets('strict', { distance: 3, pathCount: 2 }));
   });
 
   test('strict entry at distance 3 with only 1 path → hidden', () => {
-    assert.ok(!_meetsStrictness('strict', 3, 1));
+    assert.ok(!meets('strict', { distance: 3, pathCount: 1 }));
   });
 });

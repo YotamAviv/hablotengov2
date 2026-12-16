@@ -18,7 +18,7 @@ class ExportKeysButton extends StatelessWidget {
     final identityToken = (rawStatement['with'] as Map<String, dynamic>)['verifiedIdentity'] as String;
     final streamKey = '${delegateToken}_$identityToken';
     final authPacket = signInState.isDemo
-        ? <String, dynamic>{'identity': signInState.identityJson!}
+        ? <String, dynamic>{'identity': signInState.fedKey!.toPayload()}
         : await signInState.requestCredential() ?? signInState.authPayload()!;
     return Uri.parse(habloExportUrl).replace(queryParameters: {
       'spec': streamKey,

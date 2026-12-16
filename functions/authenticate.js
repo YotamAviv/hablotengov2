@@ -3,6 +3,9 @@
  *
  * Answers one question: "Is this request acting on behalf of this identity?"
  *
+ * identity, everywhere below: an Ed25519 public key JWK, or {key: <JWK>, url: <its home>}, as in QR codes.
+ * The url isn't signed, so it's only a hint. A bare key's home is ONE-OF-US.NET.
+ *
  * Auth1 packet: { identity, sessionTime, sessionSignature }
  *   - identity:          Ed25519 public key JWK
  *   - sessionTime:       ISO timestamp chosen by the signer (phone or browser)
@@ -23,6 +26,7 @@ const crypto = require('crypto');
 const { keyToken } = require('./verify_util');
 
 const SESSION_WINDOW_MS = 7 * 24 * 60 * 60 * 1000; // 1 week
+const NATIVE_URL = 'https://export.one-of-us.net';
 const REQUEST_WINDOW_MS = 60 * 1000; // 60 seconds (mobile browsers can be slow to sign)
 
 function verifyEd25519(publicKeyJwk, message, signatureHex) {
@@ -43,16 +47,25 @@ function verifySessionSignature(identityPublicKeyJwk, domain, identityToken, ses
   return verifyEd25519(identityPublicKeyJwk, `${domain}-${identityToken}-${sessionTime}`, sessionSignature);
 }
 
+/** { key, url } from either form of identity, or null if it's neither. */
+function parseIdentity(identity) {
+  if (!identity || typeof identity !== 'object') return null;
+  const { key, url } = identity.key ? identity : { key: identity };
+  if (!key || typeof key !== 'object') return null;
+  return { key, url: url ?? NATIVE_URL };
+}
+
 /**
- * Authenticates a request. Returns { identityToken } on success, null on failure.
+ * Authenticates a request. Returns { identityToken, home } on success, null on failure.
  * Accepts auth2 (requestCredential) when present, falls back to auth1.
  * Does NOT send an HTTP response — the caller decides how to handle failure.
  *
  * domain — project domain, e.g. 'hablotengo.com'
  */
 function authenticate(authPacket, domain) {
-  const { identity } = authPacket;
-  if (!identity || typeof identity !== 'object') return null;
+  const parsed = parseIdentity(authPacket.identity);
+  if (!parsed) return null;
+  const { key: identity, url: home } = parsed;
   const identityToken = keyToken(identity);
 
   // Auth2: requestCredential
@@ -73,7 +86,7 @@ function authenticate(authPacket, domain) {
     const requestSigned = `${domain}-${identityToken}-${sessionExpiration}-${sessionSignature2}-${requestTime}`;
     if (!verifyEd25519(servicePk, requestSigned, requestSignature)) return null;
 
-    return { identityToken };
+    return { identityToken, home };
   }
 
   // Auth1: legacy session credential
@@ -82,7 +95,7 @@ function authenticate(authPacket, domain) {
   const sessionMs = Date.parse(sessionTime);
   if (isNaN(sessionMs) || Date.now() - sessionMs > SESSION_WINDOW_MS) return null;
   if (!verifySessionSignature(identity, domain, identityToken, sessionTime, sessionSignature)) return null;
-  return { identityToken };
+  return { identityToken, home };
 }
 
-module.exports = { authenticate, verifySessionSignature, verifyEd25519, SESSION_WINDOW_MS, REQUEST_WINDOW_MS };
+module.exports = { authenticate, parseIdentity, NATIVE_URL, verifySessionSignature, verifyEd25519, SESSION_WINDOW_MS, REQUEST_WINDOW_MS };

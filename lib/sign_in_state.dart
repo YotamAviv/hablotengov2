@@ -5,10 +5,11 @@ import 'package:hablotengo/constants.dart';
 import 'package:oneofus_common/crypto/crypto.dart';
 import 'package:oneofus_common/crypto/crypto25519.dart';
 import 'package:oneofus_common/jsonish.dart';
+import 'package:oneofus_common/keys.dart';
 import 'package:oneofus_common/oou_signer.dart';
 
 class SignInState with ChangeNotifier {
-  Json? _identityJson;
+  FedKey? _fedKey; // the identity key and where its statements are
   String? _sessionTime;
   String? _sessionSignature;
   String? _sessionExpiration;
@@ -19,14 +20,15 @@ class SignInState with ChangeNotifier {
   Json? _delegatePublicKeyJson;
   StatementSigner? _signer;
 
-  bool get hasIdentity => _identityJson != null;
+  bool get hasIdentity => _fedKey != null;
   bool get hasDelegate => _delegateKeyPair != null;
   bool get isDemo => _isDemo;
   bool get hasSession => _sessionTime != null && _sessionSignature != null;
   bool get hasAuth2 => _sessionSignature2 != null && _sessionExpiration != null && _serviceKeyPair != null;
 
-  Json? get identityJson => _identityJson;
-  String? get identityToken => _identityJson != null ? getToken(_identityJson!) : null;
+  FedKey? get fedKey => _fedKey;
+  Json? get identityJson => _fedKey?.pubKeyJson;
+  String? get identityToken => _fedKey?.identityKey.value;
   String? get sessionTime => _sessionTime;
   String? get sessionSignature => _sessionSignature;
   String? get sessionExpiration => _sessionExpiration;
@@ -38,7 +40,7 @@ class SignInState with ChangeNotifier {
 
   Future<void> onData(Json data, PkeKeyPair pke, OouKeyPair serviceKeyPair) async {
     try {
-      _identityJson = data['identity'] as Json?;
+      _fedKey = FedKey.fromPayload(data['identity'] as Json)!;
       _sessionTime = data['sessionTime'] as String?;
       _sessionSignature = data['sessionSignature'] as String?;
       _sessionExpiration = data['sessionExpiration'] as String?;
@@ -79,11 +81,11 @@ class SignInState with ChangeNotifier {
     _signer = await OouSigner.make(keyPair);
   }
 
-  Future<void> restoreKeys(Json identityJson,
+  Future<void> restoreKeys(FedKey fedKey,
       {String? sessionTime, String? sessionSignature,
        String? sessionExpiration, String? sessionSignature2, OouKeyPair? serviceKeyPair,
        OouKeyPair? delegateKeyPair}) async {
-    _identityJson = identityJson;
+    _fedKey = fedKey;
     _sessionTime = sessionTime;
     _sessionSignature = sessionSignature;
     _sessionExpiration = sessionExpiration;
@@ -93,42 +95,42 @@ class SignInState with ChangeNotifier {
     _delegateKeyPair = null;
     _delegatePublicKeyJson = null;
     _signer = null;
-    debugPrint('SignInState.restoreKeys: identityToken=${getToken(identityJson)} hasSession=${sessionTime != null} auth2=${sessionSignature2 != null}');
+    debugPrint('SignInState.restoreKeys: identityToken=$identityToken hasSession=${sessionTime != null} auth2=${sessionSignature2 != null}');
     if (delegateKeyPair != null) {
       await _setDelegate(delegateKeyPair);
     }
     notifyListeners();
   }
 
-  void restoreDemoKeys(Json identityJson) {
-    _identityJson = identityJson;
+  void restoreDemoKeys(FedKey fedKey) {
+    _fedKey = fedKey;
     _sessionTime = null;
     _sessionSignature = null;
     _isDemo = true;
     _delegateKeyPair = null;
     _delegatePublicKeyJson = null;
     _signer = null;
-    debugPrint('SignInState.restoreDemoKeys: identityToken=${getToken(identityJson)}');
+    debugPrint('SignInState.restoreDemoKeys: identityToken=$identityToken');
     notifyListeners();
   }
 
-  Future<void> signInDemoWithDelegate(Json identityJson, OouKeyPair delegateKeyPair) async {
-    _identityJson = identityJson;
+  Future<void> signInDemoWithDelegate(FedKey fedKey, OouKeyPair delegateKeyPair) async {
+    _fedKey = fedKey;
     _sessionTime = null;
     _sessionSignature = null;
     _isDemo = true;
     await _setDelegate(delegateKeyPair);
-    debugPrint('SignInState.signInDemoWithDelegate: identityToken=${getToken(identityJson)} delegate=${_delegatePublicKeyJson?.toString().substring(0, 20)}...');
+    debugPrint('SignInState.signInDemoWithDelegate: identityToken=$identityToken delegate=${_delegatePublicKeyJson?.toString().substring(0, 20)}...');
     notifyListeners();
   }
 
   /// Returns the auth payload for CF requests. Returns null if not signed in.
   /// Auth2 (requestCredential) is used when available; falls back to auth1.
   Map<String, dynamic>? authPayload() {
-    if (_identityJson == null) return null;
-    if (_isDemo) return {'identity': _identityJson!, 'demo': true};
+    if (_fedKey == null) return null;
+    if (_isDemo) return {'identity': _fedKey!.toPayload(), 'demo': true};
     return {
-      'identity': _identityJson!,
+      'identity': _fedKey!.toPayload(),
       'sessionTime': _sessionTime!,
       'sessionSignature': _sessionSignature!,
     };
@@ -137,15 +139,15 @@ class SignInState with ChangeNotifier {
   /// Auth2 requestCredential: identity + service key + session credential + signed request time.
   /// Returns null if auth2 is not available.
   Future<Map<String, dynamic>?> requestCredential() async {
-    if (_identityJson == null || !hasAuth2) return null;
-    if (_isDemo) return {'identity': _identityJson!, 'demo': true};
+    if (_fedKey == null || !hasAuth2) return null;
+    if (_isDemo) return {'identity': _fedKey!.toPayload(), 'demo': true};
     final iToken = identityToken!;
     final requestTime = DateTime.now().toUtc().toIso8601String();
     final signedString = '$kHabloDomain-$iToken-$_sessionExpiration-$_sessionSignature2-$requestTime';
     final requestSignature = await _serviceKeyPair!.sign(signedString);
     final servicePkJson = await (await _serviceKeyPair!.publicKey).json;
     return {
-      'identity': _identityJson!,
+      'identity': _fedKey!.toPayload(),
       'servicePk': servicePkJson,
       'sessionExpiration': _sessionExpiration!,
       'sessionSignature2': _sessionSignature2!,
@@ -156,7 +158,7 @@ class SignInState with ChangeNotifier {
 
   void signOut() {
     debugPrint('SignInState.signOut: was identityToken=$identityToken');
-    _identityJson = null;
+    _fedKey = null;
     _sessionTime = null;
     _sessionSignature = null;
     _sessionExpiration = null;

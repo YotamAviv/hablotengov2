@@ -5,8 +5,11 @@ Nerdster scripts create:
 - identities and nerdster delegates in oneofus
 - content data in nerdster
 Hablo scripts create:
-- hablo delegates in oneofus
+- hablo delegates in oneofus (Marge's and Luann's in karennet)
 - contact data in hablo
+
+A Simpsons identity can read without signing, can't write without signing, and sees only Simpsons cards
+(not deployed yet, see B9 in [access_effort.md](access_effort.md)).
 
 Run the nerdster step first — it produces the key files that hablotengo consumes.
 
@@ -26,7 +29,7 @@ Hablo's been a bigger pain because:
 cd ~/src/github/nerdster   && bin/start_emulator.sh --empty
 cd ~/src/github/oneofus    && bin/start_emulator.sh --empty
 cd ~/src/github/hablotengo && bin/start_emulator.sh --empty
-cd ~/src/github/oneofus   && bin/start_karennet_emulator.sh
+cd ~/src/github/oneofus   && bin/start_karennet_emulator.sh --empty
 ```
 
 Karennet (port 8083/5004) is required for Marge and Luann's trust statements.
@@ -54,8 +57,8 @@ python3 bin/gen_simpsons_server_keys.py
 ```
 
 
-
-Generates `lib/dev/simpsons_public_keys.dart`, `lib/dev/simpsons_private_keys.dart` (gitignored), and `functions/simpsons_keys.json` from the JSON files produced in step 2.
+Generates `lib/dev/simpsons_public_keys.dart`, `lib/dev/simpsons_private_keys.dart` (gitignored), `functions/simpsons_keys.json`
+and `functions/simpsons_homes.json` from the JSON files produced in step 2.
 
 ### 4. Create Hablo contact data
 
@@ -64,7 +67,7 @@ cd ~/src/github/hablotengo
 bin/createSimpsonsContactData.sh
 ```
 
-Reads the key files above. Pushes Hablo delegate keys to oneofus and writes contact data to hablotengo.
+Reads the key files above. Pushes Hablo delegate keys to oneofus (karennet for Marge and Luann) and writes contact data to hablotengo.
 
 ---
 
@@ -87,7 +90,7 @@ bin/createSimpsonsContactData_prod.sh
 ```
 
 This generates the key files (`lib/dev/simpsons_public_keys.dart`,
-`lib/dev/simpsons_private_keys.dart`, `functions/simpsons_keys.json`) and writes
+`lib/dev/simpsons_private_keys.dart`, `functions/simpsons_keys.json`, `functions/simpsons_homes.json`) and writes
 contact data to production. It authenticates using a real Ed25519 session signature
 (not the demo guard), so no guard disable/redeploy is needed.
 

@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:oneofus_common/keys.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'constants.dart';
@@ -58,6 +57,8 @@ class ContactsScreen extends StatefulWidget {
 class ContactsScreenState extends State<ContactsScreen> {
   List<TrustContact>? _contacts;
   Map<String, TrustContact>? _results;
+  ContactData? _suggestedCard;
+  int _identityNotifications = 0;
   String? _error;
   final TextEditingController _searchCtrl = TextEditingController();
   late final ValueNotifier<bool> _loadingNotifier;
@@ -81,6 +82,8 @@ class ContactsScreenState extends State<ContactsScreen> {
   }
 
   void reload() => _load();
+
+  ContactData? get mySuggestedCard => _suggestedCard;
 
   TrustContact? get myContactResult => _results?[signInState.identityToken];
 
@@ -113,6 +116,8 @@ class ContactsScreenState extends State<ContactsScreen> {
         setState(() {
           _contacts = data.contacts;
           _results = data.byToken;
+          _suggestedCard = data.suggestedCard;
+          _identityNotifications = data.identityNotifications;
           _error = null;
           JsonDisplay.interpreter = _ContactsInterpreter(data);
         });
@@ -167,6 +172,7 @@ class ContactsScreenState extends State<ContactsScreen> {
           monikers: contact.monikers,
           isLoading: _loadingNotifier,
           preloaded: contact,
+          suggestedCard: _suggestedCard,
           onContactSaved: updateMyContact,
         ),
       );
@@ -236,6 +242,7 @@ class ContactsScreenState extends State<ContactsScreen> {
               ),
             ),
           ),
+          if (_identityNotifications > 0) _IdentityNotifications(count: _identityNotifications),
           if (visibleContacts.isEmpty)
             const Padding(
               padding: EdgeInsets.all(32),
@@ -260,6 +267,29 @@ class ContactsScreenState extends State<ContactsScreen> {
 
         return ListView(children: items);
       },
+    );
+  }
+}
+
+class _IdentityNotifications extends StatelessWidget {
+  final int count;
+  const _IdentityNotifications({required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      dense: true,
+      leading: const Icon(Icons.warning_amber_rounded, color: Colors.orange),
+      title: Text('Identity notifications in your network: $count'),
+      subtitle: const Text('Someone may have a new key, or there may be a conflict. See them in the Nerdster.'),
+      onTap: () => launchUrl(
+        Uri.parse(nerdsterAppUrl).replace(queryParameters: {
+          if (emulator) 'fire': 'emulator',
+          'pov': jsonEncode(signInState.fedKey!.toPayload()),
+          'fcontext': '<identity>',
+        }),
+        mode: LaunchMode.externalApplication,
+      ),
     );
   }
 }
@@ -309,7 +339,7 @@ class _ContactDetailSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final myPayload = jsonEncode(FedKey(signInState.identityJson!, kNativeEndpoint).toPayload());
+    final myPayload = jsonEncode(signInState.fedKey!.toPayload());
     final contactPayload = contact.keyPayload != null ? jsonEncode(contact.keyPayload) : null;
 
     return SafeArea(

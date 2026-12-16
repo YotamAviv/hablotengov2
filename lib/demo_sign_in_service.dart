@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:oneofus_common/keys.dart';
 
 import 'constants.dart';
 import 'sign_in_state.dart';
@@ -26,5 +27,6 @@ Future<void> demoSignIn(String keyName) async {
   }
 
   debugPrint('demoSignIn: success for $keyName');
-  signInState.restoreDemoKeys(jwk);
+  final home = (jsonDecode(response.body) as Map<String, dynamic>)['home'] as String;
+  signInState.restoreDemoKeys(FedKey(jwk, {'url': home}));
 }

@@ -9,6 +9,7 @@ ALL3=(
   write2.js
   statement_fetcher.js
   verify_util.js
+  home_statement.js
 )
 
 # Shared between hablotengo and nerdster only

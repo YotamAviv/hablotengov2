@@ -56,13 +56,24 @@ class ContactsData {
   final List<TrustContact> contacts;
   final Map<String, TrustContact> byToken;
 
-  ContactsData({required this.selfToken, required this.contacts})
+  /// The card of a key that the signed-in key replaces, to save as their own.
+  final ContactData? suggestedCard;
+
+  /// Problems in the signed-in user's network, which the Nerdster describes.
+  final int identityNotifications;
+
+  ContactsData({
+    required this.selfToken,
+    required this.contacts,
+    required this.suggestedCard,
+    required this.identityNotifications,
+  })
       : byToken = {for (final c in contacts) c.token: c};
 }
 
 Future<Map<String, dynamic>> _authPayload() async {
   if (signInState.isDemo) {
-    return {'identity': signInState.identityJson!};
+    return {'identity': signInState.fedKey!.toPayload()};
   }
   return await signInState.requestCredential() ?? signInState.authPayload()!;
 }
@@ -130,7 +141,13 @@ Future<ContactsData> getBatchContacts() async {
     );
   }).toList();
 
-  final data = ContactsData(selfToken: selfToken, contacts: contacts);
+  final suggested = json['suggestedCard'] as Map<String, dynamic>?;
+  final data = ContactsData(
+    selfToken: selfToken,
+    contacts: contacts,
+    suggestedCard: suggested != null ? ContactData.fromJson(suggested) : null,
+    identityNotifications: json['identityNotifications'] as int,
+  );
 
   // Prime the write StatementChannel for the signed-in user's delegate stream.
   if (signInState.delegatePublicKeyJson != null) {

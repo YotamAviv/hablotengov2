@@ -11,7 +11,7 @@
 
 const admin = require('firebase-admin');
 const { keyToken } = require('./verify_util');
-const { verifySessionSignature, verifyEd25519 } = require('./authenticate');
+const { parseIdentity, verifySessionSignature, verifyEd25519 } = require('./authenticate');
 
 const DOMAIN = 'hablotengo.com';
 const MAX_SESSION_AGE_MS = 5 * 60 * 1000; // 5 minutes for sign-in (tighter than session window)
@@ -20,7 +20,7 @@ const MAX_SESSION_EXPIRATION_MS = 8 * 24 * 60 * 60 * 1000; // expiration must be
 
 async function handleSignIn(req, res) {
   const body = req.body;
-  const { session, identity, sessionTime, sessionSignature, sessionExpiration, sessionSignature2, servicePk } = body;
+  const { session, sessionTime, sessionSignature, sessionExpiration, sessionSignature2, servicePk } = body;
 
   console.log('[sign_in] received sign-in request, session:', session, 'auth2:', !!sessionSignature2);
 
@@ -28,10 +28,12 @@ async function handleSignIn(req, res) {
     res.status(400).send('Missing session');
     return;
   }
-  if (!identity) {
+  const parsed = parseIdentity(body.identity);
+  if (!parsed) {
     res.status(400).send('Missing identity');
     return;
   }
+  const identity = parsed.key;
 
   const identityToken = keyToken(identity);
 

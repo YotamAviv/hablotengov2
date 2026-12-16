@@ -1,39 +1,9 @@
 const admin = require('firebase-admin');
 const { authenticate } = require('./auth_util');
-const { TrustPipeline } = require('./trust_pipeline');
-const { MultiTargetTrustPipeline } = require('./multi_target_trust_pipeline');
-const { oneofusSource, federatedSourceFor } = require('./oneofus_source');
-const { permissivePathRequirement, defaultPathRequirement, strictPathRequirement } = require('./trust_logic');
-const { fetchStatements, fetchDelegateStatements } = require('./statement_fetcher');
+const { parseIdentity } = require('./authenticate');
+const { CardAccess, filter, cardContents } = require('./card_access');
+const { fetchStatements } = require('./statement_fetcher');
 const { delegateStreamKey } = require('./schema');
-const { DelegateResolver } = require('./delegate_resolver');
-
-function _meetsStrictness(level, distance, pathCount) {
-  if (level === 'permissive') return true;
-  if (level === 'standard') return pathCount >= defaultPathRequirement(distance);
-  if (level === 'strict') return pathCount >= strictPathRequirement(distance);
-  return true;
-}
-
-function _resolveCanonical(equivalent2canonical, token) {
-  let cur = token;
-  const seen = new Set([cur]);
-  while (equivalent2canonical.has(cur)) {
-    cur = equivalent2canonical.get(cur);
-    if (seen.has(cur)) break;
-    seen.add(cur);
-  }
-  return cur;
-}
-
-function _filterEntries(contact, defaultStrictness, distance, pathCount) {
-  const all = contact.entries || [];
-  const entries = all.filter(entry => {
-    const level = (entry.visibility && entry.visibility !== 'default') ? entry.visibility : defaultStrictness;
-    return _meetsStrictness(level, distance, pathCount);
-  });
-  return { contact: { ...contact, entries }, someHidden: entries.length < all.length };
-}
 
 function _buildLabels(orderedKeys, equivalent2canonical, monikers) {
   const usedLabels = new Set();
@@ -60,8 +30,8 @@ function _buildLabels(orderedKeys, equivalent2canonical, monikers) {
 /**
  * POST { identity, sessionTime?, sessionSignature?, demo?, currentDelegateToken? }
  *
- * Builds the requester's full trust graph server-side and returns contacts + contact cards
- * in a single response. No targetTokens needed — the trust graph determines the list.
+ * Lists the people in the requester's network, with the part of each card they may see.
+ * Who may see what is decided in card_access.js.
  *
  * Response:
  *   {
@@ -74,7 +44,9 @@ function _buildLabels(orderedKeys, equivalent2canonical, monikers) {
  *         rawStatement?,        // only when !someHidden
  *         delegateStatement?,   // only for self
  *       }
- *     ]
+ *     ],
+ *     suggestedCard?,           // the card of a key that the requester's replaces, to save as their own
+ *     identityNotifications: number  // problems in the requester's network, to look at in the Nerdster
  *   }
  */
 async function handleGetBatchContacts(req, res) {
@@ -82,137 +54,69 @@ async function handleGetBatchContacts(req, res) {
 
   const authResult = authenticate(req.body, 'read', res);
   if (!authResult) return;
-
+  const { identityToken: self, home } = authResult;
   const { currentDelegateToken } = req.body;
 
   try {
     const db = admin.firestore();
-    const fedRegistry = new Map();
-
-    // Shared OOU statement cache — populated by Pass 1, reused by Pass 2 and resolveStatement.
-    const oouCache = new Map();
-
-    // Pass 1: build requester's trust graph. orderedKeys is the contact list.
-    const requesterPipeline = new TrustPipeline(oneofusSource, { sourceFor: federatedSourceFor });
-    const requesterGraph = await requesterPipeline.build(authResult.identityToken, { fedRegistry, oouCache });
-
-    // Canonical tokens in trust order, excluding old/replaced keys and self.
-    const { orderedKeys, equivalent2canonical, monikers, pubKeys } = requesterGraph;
-
-    // Build delegate resolver once, pre-resolving all identities in trust-proximity
-    // order so "first one wins" conflict detection is stable across parallel fetches.
-    const resolver = new DelegateResolver(requesterGraph, oouCache, { maxStatements: 1 });
-    for (const token of orderedKeys) resolver.getDelegatesForIdentity(token);
-    const canonicalTargets = orderedKeys.filter(t =>
-      t !== authResult.identityToken && !equivalent2canonical.has(t)
-    );
-
-    // Pass 2: check which targets trust the requester (permissive BFS from each target).
-    const pipeline = new MultiTargetTrustPipeline(oneofusSource, {
-      pathRequirement: permissivePathRequirement,
-      sourceFor: federatedSourceFor,
-    });
-    const graphs = await pipeline.buildAll(canonicalTargets, { fedRegistry, oouCache });
-
-    // Build unique display labels (uniqueness suffix for duplicate base names).
+    const cards = new CardAccess(self, home, db);
+    const { orderedKeys, equivalent2canonical, monikers, pubKeys, notifications } = await cards.viewerGraph();
     const labels = _buildLabels(orderedKeys, equivalent2canonical, monikers);
 
-    // Determine trust status for each canonical target.
-    const trustedTargets = [];
-    const deniedTokens = new Set();
+    const describe = async (token, key) => ({
+      token,
+      label: labels.get(token) ?? null,
+      monikers: monikers.get(token) ?? [],
+      keyPayload: key ? { key, url: await cards.urlOf(token) } : null,
+    });
 
-    for (const token of canonicalTargets) {
-      const graph = graphs.get(token);
-      if (graph && (_resolveCanonical(graph.equivalent2canonical, token) === authResult.identityToken
-          || graph.distances.has(authResult.identityToken))) {
-        trustedTargets.push({ token, graph });
-      } else {
-        deniedTokens.add(token);
+    const selfEntry = async () => {
+      const statement = await cards.cardOf(self);
+      let delegateStatement = null;
+      if (currentDelegateToken) {
+        const streamKey = delegateStreamKey(currentDelegateToken, self);
+        delegateStatement = (await fetchStatements({ [streamKey]: null }, { limit: 1 }, [], db))[0] ?? null;
       }
-    }
+      return {
+        ...await describe(self, parseIdentity(req.body.identity).key),
+        status: statement ? 'found' : 'not_found',
+        ...(statement && { contact: cardContents(statement), rawStatement: statement }),
+        ...(delegateStatement && { delegateStatement }),
+      };
+    };
 
-    // Fetch Hablo contact data for trusted targets + self, passing oouCache to avoid re-fetching.
-    const contactEntries = await Promise.all([
-      // Self entry
-      (async () => {
-        const stmt = (await fetchDelegateStatements(resolver, authResult.identityToken))[0] ?? null;
-        const set = stmt ? (stmt.with?.blob ?? stmt.set ?? {}) : null;
+    const entry = async (token) => {
+      const description = await describe(token, pubKeys.get(token));
+      const access = await cards.access(token);
+      if (!access) return { ...description, status: 'denied' };
+      const statement = await cards.cardOf(token);
+      if (!statement) return { ...description, status: 'not_found' };
+      const { card, someHidden } = filter(cardContents(statement), access);
+      return {
+        ...description,
+        status: 'found',
+        contact: card,
+        defaultStrictness: card.defaultStrictness ?? 'standard',
+        ...(someHidden ? { someHidden: true } : { rawStatement: statement }),
+      };
+    };
 
-        let delegateStatement = null;
-        if (currentDelegateToken) {
-          const streamKey = delegateStreamKey(currentDelegateToken, authResult.identityToken);
-          const statements = await fetchStatements({ [streamKey]: null }, { limit: 1 }, [], db);
-          delegateStatement = statements[0] ?? null;
-        }
-
-        const selfPubKey = req.body.identity;
-        const selfEndpoint = fedRegistry.get(authResult.identityToken);
-        const keyPayload = { key: selfPubKey, url: selfEndpoint ?? 'https://export.one-of-us.net' };
-
-        return {
-          token: authResult.identityToken,
-          label: labels.get(authResult.identityToken) ?? null,
-          monikers: monikers.get(authResult.identityToken) ?? [],
-          keyPayload,
-          status: set ? 'found' : 'not_found',
-          ...(set && { contact: set, rawStatement: stmt }),
-          ...(delegateStatement && { delegateStatement }),
-        };
-      })(),
-
-      // Trusted contacts
-      ...trustedTargets.map(async ({ token, graph }) => {
-        const stmt = (await fetchDelegateStatements(resolver, token))[0] ?? null;
-        const pubKey = pubKeys.get(token);
-        const endpoint = fedRegistry.get(token);
-        const keyPayload = pubKey
-          ? { key: pubKey, url: endpoint ?? 'https://export.one-of-us.net' }
-          : null;
-
-        if (!stmt) {
-          return { token, label: labels.get(token) ?? null, monikers: monikers.get(token) ?? [], keyPayload, status: 'not_found' };
-        }
-        const set = stmt.with?.blob ?? stmt.set ?? {};
-        const defaultStrictness = set.defaultStrictness ?? 'standard';
-        const distance = graph.distances.get(authResult.identityToken);
-        const pathCount = graph.paths.get(authResult.identityToken)?.length ?? 0;
-        const { contact: filtered, someHidden } = _filterEntries(set, defaultStrictness, distance, pathCount);
-        return {
-          token,
-          label: labels.get(token) ?? null,
-          monikers: monikers.get(token) ?? [],
-          keyPayload,
-          status: 'found',
-          contact: filtered,
-          defaultStrictness,
-          ...(someHidden && { someHidden: true }),
-          ...(!someHidden && { rawStatement: stmt }),
-        };
-      }),
-
-      // Denied contacts (still included so client can show them as denied)
-      ...[...deniedTokens].map(token => {
-        const pubKey = pubKeys.get(token);
-        const endpoint = fedRegistry.get(token);
-        const keyPayload = pubKey
-          ? { key: pubKey, url: endpoint ?? 'https://export.one-of-us.net' }
-          : null;
-        return Promise.resolve({
-          token,
-          label: labels.get(token) ?? null,
-          monikers: monikers.get(token) ?? [],
-          keyPayload,
-          status: 'denied',
-        });
-      }),
+    const others = orderedKeys.filter(t => t !== self && !equivalent2canonical.has(t));
+    const [suggestedCard, ...contacts] = await Promise.all([
+      cards.suggestedCard(), selfEntry(), ...others.map(entry),
     ]);
 
-    console.log(`[get_batch_contacts] ${authResult.identityToken} contacts=${contactEntries.length}`);
-    res.status(200).json({ selfToken: authResult.identityToken, contacts: contactEntries });
+    console.log(`[get_batch_contacts] ${self} contacts=${contacts.length}`);
+    res.status(200).json({
+      selfToken: self,
+      contacts,
+      ...(suggestedCard && { suggestedCard }),
+      identityNotifications: notifications.length,
+    });
   } catch (e) {
     console.error('[get_batch_contacts] error:', e.message, e.stack);
     res.status(500).send(e.message);
   }
 }
 
-module.exports = { handleGetBatchContacts, _meetsStrictness, _filterEntries, _buildLabels };
+module.exports = { handleGetBatchContacts, _buildLabels };

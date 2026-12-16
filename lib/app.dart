@@ -297,7 +297,7 @@ class _SignedInScreenState extends State<_SignedInScreen> with SingleTickerProvi
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (_) => MyContactSheet(monikers: _contactsKey.currentState?.myMonikers ?? [], preloaded: preloaded, onContactSaved: (contact) => _contactsKey.currentState?.updateMyContact(contact)),
+      builder: (_) => MyContactSheet(monikers: _contactsKey.currentState?.myMonikers ?? [], preloaded: preloaded, suggestedCard: _contactsKey.currentState?.mySuggestedCard, onContactSaved: (contact) => _contactsKey.currentState?.updateMyContact(contact)),
     );
   }
 

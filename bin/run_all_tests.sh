@@ -73,21 +73,30 @@ else
 fi
 echo ""
 
-# 5. Trust pipeline tests (require OOU + karennet emulators).
-echo "=== Running Trust Pipeline Tests ==="
-if (cd functions && node --test test/trust_pipeline.test.js); then
-    PASSED_TESTS+=("trust_pipeline tests")
+# 5. The JavaScript and Dart trust code build the same graphs.
+echo "=== Running JS vs Dart Trust Test ==="
+if flutter test test/trust_js_vs_dart_test.dart; then
+    PASSED_TESTS+=("trust_js_vs_dart tests")
 else
-    FAILED_TESTS+=("trust_pipeline tests")
+    FAILED_TESTS+=("trust_js_vs_dart tests")
 fi
 echo ""
 
-# 6. Multi-target trust pipeline tests (require OOU emulator).
-echo "=== Running Multi-Target Trust Pipeline Tests ==="
-if (cd functions && node --test test/multi_target_trust.test.js); then
-    PASSED_TESTS+=("multi_target_trust tests")
+# 6. The app's offer of a replaced key's card
+echo "=== Running Old Card Offer Test ==="
+if flutter test test/old_card_offer_test.dart; then
+    PASSED_TESTS+=("old_card_offer tests")
 else
-    FAILED_TESTS+=("multi_target_trust tests")
+    FAILED_TESTS+=("old_card_offer tests")
+fi
+echo ""
+
+# 7. Signing in when your home isn't ONE-OF-US.NET
+echo "=== Running Federated Sign-In Test ==="
+if flutter test test/federated_sign_in_test.dart; then
+    PASSED_TESTS+=("federated_sign_in tests")
+else
+    FAILED_TESTS+=("federated_sign_in tests")
 fi
 echo ""
 

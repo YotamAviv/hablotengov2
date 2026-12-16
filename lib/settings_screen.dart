@@ -32,7 +32,7 @@ class SettingsScreen extends StatelessWidget {
               ),
               CheckboxListTile(
                 title: const Text('Show hidden cards'),
-                subtitle: const Text('Include contacts who have restricted access to their card'),
+                subtitle: const Text('Include contacts whose network does not reach you'),
                 value: settingsState.showHiddenCards,
                 onChanged: (v) => settingsState.setShowHiddenCards(v ?? false),
               ),

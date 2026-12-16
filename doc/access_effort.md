@@ -4,22 +4,45 @@ Tracks the work to make Hablo do what [access.md](access.md) says. Production st
 
 1. [x] Agree on the rules
 2. [x] Docs
-3. [ ] Code, with tests
-4. [ ] Deploy, including the web pages. `web/security.html` describes the new behavior, so not before the code.
-5. [ ] Delete this file
+3. [x] Code, with tests
+4. [x] Tag all three repos as they were: `before-home-statements`. Commit.
+5. [ ] `bin/run_all_tests.sh` in all three repos
+6. [ ] Deploy, and check production after each step. The order matters:
+   1. **Cloud functions** of ONE-OF-US.NET and karennet, before anything writes a home statement: the current ones would
+      send it to apps that can't read it.
+   2. **Demo data**, for the Nerdster, then Hablo. Marge and Luann now have two streams each, so their cards won't show
+      with the new functions until this is done. It creates new keys, so commit the key files.
+   3. **Hablo's and the Nerdster's cloud functions, then the web apps.** Hablo's new web app sends the identity as
+      `{key, url}`, which its current functions reject. Hablo's `web/security.html` describes the new
+      behavior, so not before the code.
+7. [ ] Yotam checks that everything works for him
+8. [ ] **Phone app**, to Google internal testing. It starts writing home statements. Check that new users work, and that
+   their first statement is their home.
+9. [ ] Delete this file
+
+## Decided
+
+- When homer and homer2 replace each other, the one reached first wins, in both apps, and it's reported as a conflict.
+  Dart was changed to match JS. The reasoning is in the Nerdster's `doc/trust_algorithm.md`.
+- Each identity key signs where its home is, as its first statement. See "The fix" in [security_holes.md](security_holes.md).
+- Deferred: malformed cards and statements (D1, D2), the sign-in question on the phone (S2), and the Nerdster checking
+  homes (S1).
+- "Standard" differs: Hablo requires 2 paths at distance 4, the Nerdster's default at distance 3. Left as is.
 
 ## Code steps
 
-1. [ ] `oneofus_source.js`: distinct statements (B2). Same file in the Nerdster; copy it and run its tests.
-2. [ ] `card_access.js`
-3. [ ] `getBatchContacts` (B1, B5, B6, B7, B9, B11, B12, B15)
-4. [ ] `export`, in `read_auth.js` (B3, B4)
-5. [ ] `deleteAccount` (B8)
-6. [ ] App: offer the old card, show identity conflicts with a link to the Nerdster, fix B10
-7. [ ] Lost phone, end to end on the emulators
-8. [ ] Repair the JS-vs-Dart trust test (B14)
+1. [x] `oneofus_source.js`: distinct statements (B2). Same file in the Nerdster.
+2. [x] `card_access.js`
+3. [x] `getBatchContacts` (B1, B5, B6, B7, B9, B11, B12, B15, B16)
+4. [x] `export`, in `read_auth.js` (B3, B4, B16)
+5. [x] `deleteAccount` (B8)
+6. [x] App: offer the old card, show identity notifications with a link to the Nerdster, fix B10
+7. [x] Lost phone, end to end on the emulators
+8. [x] JS-vs-Dart trust test (B14)
 
 ## Bugs
+
+All fixed in the code, none deployed. B1-B12, B15 and B16 are live in production.
 
 - B1. Replace Tom and state his delegate key, and you get his card. So do people who trust you.
 - B2. `clear` is ignored.
@@ -29,17 +52,27 @@ Tracks the work to make Hablo do what [access.md](access.md) says. Production st
 - B6. Notes are never filtered. They should follow the card's default level. (The name always shows.)
 - B7. Whether an old card shows depends on fetch order.
 - B8. Delete account always fails (500). `oouCache` isn't passed.
-- B9. Simpsons identities can see real people's cards, if vouched for. Found by reading, not run.
+- B9. Simpsons identities can see real people's cards, if vouched for.
 - B10. The "Show hidden cards" setting is misdescribed. It means "their network doesn't reach you".
 - B11. Claiming someone's Hablo delegate key can hide their card.
 - B12. Someone holding homer can overwrite homer2's card.
 - B14. `trust_fixture.json` has no statements, so the JS-vs-Dart test tests nothing.
 - B15. Replace Tom, and the vouches for Tom can open strict fields to you.
+- B16. Vouch for Lisa, naming your own server as where her statements are. It can say that she trusts you,
+  and you get her whole card. No replacement or relationship needed.
+- B17. Marge and Luann, whose home is karennet.net, have a second stream at ONE-OF-US.NET, since May 14, 2026. The demo data
+  script always put Hablo delegate statements there. Only the demo characters are affected.
+- B18. Hablo took everyone who signs in to be at ONE-OF-US.NET. Anyone else couldn't see cards, and their account couldn't be
+  deleted.
+
+## Not fixed
+
+- Security holes, including denial of service: [security_holes.md](security_holes.md).
 
 ## Found in the Nerdster
 
 - If you vouch for both homer and homer2, homer's blocks still count.
-- If you vouch for both and each replaces the other, both keys' vouches are ignored.
+- FIXED: If you vouch for both and each replaces the other, both keys' vouches are ignored.
 - If Tom's friends can't reach the liar replacing him, nobody is notified.
 - DEFER: "Someone in your network vouches for a replaced key" is ignored for now; you aren't notified.
   Usually the person who vouched is, from their own PoV, as a replace conflict ("Trusted key homer is being

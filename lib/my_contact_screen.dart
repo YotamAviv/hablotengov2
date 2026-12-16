@@ -23,8 +23,11 @@ class MyContactSheet extends StatefulWidget {
   final Labeler? labeler;
   final ValueNotifier<bool>? isLoading;
   final TrustContact preloaded;
+
+  /// The card of a key that this one replaces, offered while there's no card.
+  final ContactData? suggestedCard;
   final void Function(ContactData)? onContactSaved;
-  const MyContactSheet({super.key, required this.preloaded, this.monikers = const [], this.labeler, this.isLoading, this.onContactSaved});
+  const MyContactSheet({super.key, required this.preloaded, this.suggestedCard, this.monikers = const [], this.labeler, this.isLoading, this.onContactSaved});
 
   @override
   State<MyContactSheet> createState() => _MyContactSheetState();
@@ -61,14 +64,16 @@ class _MyContactSheetState extends State<MyContactSheet> {
     super.dispose();
   }
 
-  void _startEdit() {
-    _nameCtrl.text = _contact?.name ?? '';
-    _notesCtrl.text = _contact?.notes ?? '';
+  void _startEdit() => _edit(_contact, settingsState.defaultStrictness);
+
+  void _edit(ContactData? from, String strictness) {
+    _nameCtrl.text = from?.name ?? '';
+    _notesCtrl.text = from?.notes ?? '';
     _nextEntryId = 0;
-    _editEntries = (_contact?.entries ?? [])
+    _editEntries = (from?.entries ?? [])
         .map((e) => _EditableEntry(_nextEntryId++, e))
         .toList();
-    _strictness = settingsState.defaultStrictness;
+    _strictness = strictness;
     setState(() { _editing = true; _saveError = null; });
   }
 
@@ -302,12 +307,20 @@ class _MyContactSheetState extends State<MyContactSheet> {
                   ),
               ],
             ),
-            if (_contact == null)
+            if (_contact == null) ...[
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 16),
                 child: Text('No contact card yet.', style: TextStyle(color: Colors.red)),
-              )
-            else ...[
+              ),
+              if (widget.suggestedCard case final old? when signInState.hasDelegate) ...[
+                const Text('The key that you replaced has a card. You can save it as your own.'),
+                const SizedBox(height: 8),
+                ElevatedButton(
+                  onPressed: () => _edit(old, old.defaultStrictness),
+                  child: const Text('Use my old card'),
+                ),
+              ],
+            ] else ...[
               if (_contact!.notes != null) ...[
                 const SizedBox(height: 6),
                 Text(_contact!.notes!),

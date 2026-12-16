@@ -2,7 +2,7 @@
  * demoSignIn — accepts a Simpsons identity key claim with no signature.
  *
  * Validates the claimed key against the hardcoded Simpsons list.
- * Returns {identityToken, name} on success.
+ * Returns {identityToken, home} on success.
  *
  * No session is created — subsequent demo requests include the identity key
  * directly and the server re-validates it is a Simpsons key.
@@ -10,6 +10,7 @@
 
 const { keyToken } = require('./verify_util');
 const SIMPSONS_KEYS = require('./simpsons_keys.json');
+const SIMPSONS_HOMES = require('./simpsons_homes.json');
 
 // Pre-compute token → name map at startup.
 const _tokenToName = {};
@@ -20,6 +21,10 @@ for (const [name, jwk] of Object.entries(SIMPSONS_KEYS)) {
 /** Returns the Simpsons character name for this JWK, or null if not recognized. */
 function simpsonsName(jwk) {
   return _tokenToName[keyToken(jwk)] ?? null;
+}
+
+function isSimpson(token) {
+  return Object.hasOwn(_tokenToName, token);
 }
 
 async function handleDemoSignIn(req, res) {
@@ -39,7 +44,7 @@ async function handleDemoSignIn(req, res) {
 
   const token = keyToken(identity);
   console.log(`[demo_sign_in] accepted: ${name} (${token})`);
-  res.status(200).json({ identityToken: token });
+  res.status(200).json({ identityToken: token, home: SIMPSONS_HOMES[name] });
 }
 
-module.exports = { handleDemoSignIn, simpsonsName };
+module.exports = { handleDemoSignIn, simpsonsName, isSimpson };

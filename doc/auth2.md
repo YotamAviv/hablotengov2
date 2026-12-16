@@ -14,7 +14,7 @@ The webapp will need to store more for auth2 than it did for auth1.
 
 ### Improved security
 
-Any request credential auth passed over HTTP expires in 10 seconds.
+Any request credential auth passed over HTTP expires in 60 seconds (mobile browsers can be slow to sign).
 And so URL spying on service's HTTP GETs doesn't give attackers too much.
 
 Goals / requirements:
@@ -78,6 +78,11 @@ The updated (auth2-ready) services should be able to deal with old phone apps fo
    The server verifies the signature and checks the age against a 7-day window (`authenticate.js`).
 
 
+## The identity's home
+
+Wherever `identity` appears here, in auth 1 and auth 2, it's either the bare public key, whose home is ONE-OF-US.NET, or
+`{"key": ..., "url": ...}`. The signatures cover the key's token, not the address.
+
 ## New stuff (call it auth 2)
 
 ### Implementation notes
@@ -138,6 +143,6 @@ Service communicates to server on each request:
   - service domain
   - session expiration time (absolute time)
   - sessionSignature2
-  - requestTime (10 seconds ago < requestTime < now)
+  - requestTime (60 seconds ago < requestTime < now)
   Proves the browser holds the key right now
 

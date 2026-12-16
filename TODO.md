@@ -19,3 +19,10 @@ Think about how to address so that we can
 - run the tests without trashing files we need to push
 Solution:
 - revert the generated data files
+## Deferred ideas (from deleted design docs)
+
+- Let anyone flag an identity as possibly compromised. Those who trust them see its card marked as such.
+- Third-party authorization: "I authorize service S to read my Hablo data."
+- Tests hardcode Simpsons keys, so regenerating the demo data means editing them by hand. Read them from a file.
+- `write.hablotengo.com` still goes through a `registerRedirect` in `lib/main.dart`. A domain mapping would remove it.
+- Export a card as a vCard.
