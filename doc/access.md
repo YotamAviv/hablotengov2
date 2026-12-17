@@ -1,6 +1,6 @@
 # Hablo: Who Sees Which Card
 
-Built, but not deployed yet. What's left is in [access_effort.md](access_effort.md).
+What's left to do is in [access_effort.md](access_effort.md).
 
 `homer` is Homer's old identity key, `homer2` his new one.
 

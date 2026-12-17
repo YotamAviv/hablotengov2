@@ -8,8 +8,7 @@ Hablo scripts create:
 - hablo delegates in oneofus (Marge's and Luann's in karennet)
 - contact data in hablo
 
-A Simpsons identity can read without signing, can't write without signing, and sees only Simpsons cards
-(not deployed yet, see B9 in [access_effort.md](access_effort.md)).
+A Simpsons identity can read without signing, can't write without signing, and sees only Simpsons cards.
 
 Run the nerdster step first — it produces the key files that hablotengo consumes.
 

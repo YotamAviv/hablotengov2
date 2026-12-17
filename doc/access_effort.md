@@ -1,13 +1,13 @@
 # Access: Work in Progress
 
-Tracks the work to make Hablo do what [access.md](access.md) says. Production stays as it is until it's done.
+Tracks the work to make Hablo do what [access.md](access.md) says.
 
 1. [x] Agree on the rules
 2. [x] Docs
 3. [x] Code, with tests
 4. [x] Tag all three repos as they were: `before-home-statements`. Commit.
-5. [ ] `bin/run_all_tests.sh` in all three repos
-6. [ ] Deploy, and check production after each step. The order matters:
+5. [x] `bin/run_all_tests.sh` in all three repos
+6. [x] Deploy, and check production after each step. 1-3 done 2026-12-16; 4 is step 8. The order matters:
    1. **Cloud functions** of ONE-OF-US.NET and karennet, before anything writes a home statement: the current ones would
       send it to apps that can't read it.
    2. **Demo data**, for the Nerdster, then Hablo. Marge and Luann now have two streams each, so their cards won't show
@@ -16,7 +16,7 @@ Tracks the work to make Hablo do what [access.md](access.md) says. Production st
       `{key, url}`, which its current functions reject. Hablo's `web/security.html` describes the new
       behavior, so not before the code.
 7. [ ] Yotam checks that everything works for him
-8. [ ] **Phone app**, to Google internal testing. It starts writing home statements. Check that new users work, and that
+8. [ ] **Phone app**, to Google internal testing. `bin/build_release.sh` pushes a tag, and so the commits under it. It starts writing home statements. Check that new users work, and that
    their first statement is their home.
 9. [ ] Delete this file
 
@@ -42,7 +42,7 @@ Tracks the work to make Hablo do what [access.md](access.md) says. Production st
 
 ## Bugs
 
-All fixed in the code, none deployed. B1-B12, B15 and B16 are live in production.
+All fixed, and deployed 2026-12-16.
 
 - B1. Replace Tom and state his delegate key, and you get his card. So do people who trust you.
 - B2. `clear` is ignored.
