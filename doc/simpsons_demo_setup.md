@@ -112,6 +112,7 @@ cd ~/src/github/oneofus
 cp ~/src/github/nerdster/web/common/data/demoData.js web/common/data/demoData.js
 
 cd ~/src/github/hablotengo
+cp ~/src/github/nerdster/web/common/data/demoData.js web/common/data/demoData.js
 firebase deploy --only functions --project=hablotengo
 ```
 
