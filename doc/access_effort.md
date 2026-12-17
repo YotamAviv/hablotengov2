@@ -15,9 +15,9 @@ Tracks the work to make Hablo do what [access.md](access.md) says.
    3. **Hablo's and the Nerdster's cloud functions, then the web apps.** Hablo's new web app sends the identity as
       `{key, url}`, which its current functions reject. Hablo's `web/security.html` describes the new
       behavior, so not before the code.
-7. [ ] Yotam checks that everything works for him
-8. [ ] **Phone app**, to Google internal testing. `bin/build_release.sh` pushes a tag, and so the commits under it. It starts writing home statements. Check that new users work, and that
-   their first statement is their home.
+7. [x] Yotam checks that everything works for him
+8. [ ] **Phone app**, to Google internal testing. `bin/build_release.sh` pushes a tag, and so the commits under it. It
+   starts writing home statements. Check that new users work, and that their first statement is their home.
 9. [ ] Delete this file
 
 ## Decided
