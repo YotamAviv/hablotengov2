@@ -15,6 +15,7 @@ restructure_web() {
   done
 
   mv build/web/app/home.html build/web/index.html
+  mv build/web/app/security.html build/web/
   cp build/web/app/favicon.png build/web/
   cp build/web/app/hablo.png build/web/
 
