@@ -33,4 +33,5 @@ python3 bin/chrome_widget_runner.py \
     --dart-define=EMULATOR=false \
     --headless | tee "$tmpfile"
 python3 bin/save_hablo_delegate_keys.py "$tmpfile"
+python3 bin/gen_simpsons_private_keys_dart.py
 rm "$tmpfile"

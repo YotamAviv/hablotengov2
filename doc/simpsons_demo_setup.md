@@ -123,3 +123,16 @@ Then deploy web hosting in each project (nerdster, oneofus, hablotengo):
 bin/deploy_web.sh
 ```
 
+### 5. Tests
+
+Update the keys hardcoded in the tests from `functions/simpsons_keys.json`:
+- Lisa's, in nerdster's `integration_test/ui_test.dart` and oneofus's `integration_test/people_screen_test.dart`
+- Marge's, in oneofus's `integration_test/home_statement_test.dart`
+
+Then restart the emulators with production's data, so that they have the new characters:
+
+```
+cd ~/src/github/oneofus    && bin/start_emulator.sh --export && bin/start_karennet_emulator.sh --export
+cd ~/src/github/nerdster   && bin/start_emulator.sh --export
+cd ~/src/github/hablotengo && bin/start_emulator.sh --export
+```
